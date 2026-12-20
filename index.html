@@ -276,6 +276,7 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="vendor/GLTFLoader.js" onerror="void 0"></script>
+<script src="vendor/meshopt_decoder.js" onerror="void 0"></script>
 
 <script id="sim">
 /* Simulation only: track, car physics, rivals, race rules. No drawing in here. */
@@ -1312,7 +1313,8 @@ const Sim = (() => {
     if (!modelCfg) { modelCfg = {}; try { const r = await fetch(MODEL_BASE + 'config.json'); if (r.ok) modelCfg = await r.json(); } catch (e) {} }
     const c = Object.assign({}, MODELS[id], modelCfg[id]);
     if (MODELS[id]) { note.hidden = false; note.textContent = 'Loading the ' + sp.name + ' model…'; }
-    new THREE.GLTFLoader().load(MODEL_BASE + (c.file || id + '.glb'), g => {
+    const loader = new THREE.GLTFLoader(); if (window.MeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder);     // the models are stored compressed
+    loader.load(MODEL_BASE + (c.file || id + '.glb'), g => {
       try { custom[id] = prepModel(g.scene, c, id); modelState[id] = 'ready'; } catch (e) { modelState[id] = 'failed'; console.warn('Car model "' + id + '" could not be used:', e); }
       note.hidden = true;
       if (custom[id]) R.cars.forEach((c, i) => { if (c.style === id && models[i]) { scene.remove(models[i].g); models[i] = buildCar(c.color, c.style); } });
