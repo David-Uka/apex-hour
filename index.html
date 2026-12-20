@@ -393,12 +393,15 @@ const Sim = (() => {
     { id: 'parkway', name: 'Parkway', start: [90, 0], hill: 1.3, bank: 0.14, bankK: 0.015, halfW: 6.5, wall: 16,
       cp: [[-300,0],[-100,0],[150,0],[400,0],[620,20],[740,110],[760,250],[690,360],[560,400],[450,350],[380,250],[280,220],[190,280],[170,400],[230,510],[350,580],[400,690],[330,790],[190,810],
            [50,760],[-60,660],[-180,620],[-320,660],[-450,620],[-520,500],[-480,380],[-380,300],[-360,200],[-440,110],[-430,30]] },
+    // Drift Park: a short, flat drift circuit. The scenery is a model by Nicholas-3D; the line below follows its tarmac.
+    { id: 'drift', name: 'Drift Park', start: [-20, 116], hill: 0, bank: 0, bankK: 0, halfW: 6, wall: 8.5, model: 'drift_race_track_free.glb',
+      cp: [[21,153],[-64,77],[-144,6],[-163,-26],[-154,-73],[-102,-116],[-25,-104],[51,-80],[86,-49],[63,-22],[13,-8],[-35,-24],[-50,-57],[-75,-78],[-116,-73],[-137,-38],[-128,-1],[-100,22],[-41,68],[21,112],[65,123],[82,144],[68,169],[45,175]] },
   ];
   const T = { halfW: 6.5, kerbW: 1.2, wall: 16, index: -1 };
   const PIT = { s0: -125, s1: 145, b0: 25, b1: 100, limit: 22.2 };     // metres from the start line: lane start and end, the boxes, and the 80 km/h limit
   function setTrack(ti) {
     const def = TRACKS[ti] || TRACKS[0], CP = def.cp || [], SCALE = 1;
-    T.index = TRACKS.indexOf(def); T.id = def.id; T.name = def.name; T.halfW = def.halfW; T.wall = def.wall;
+    T.index = TRACKS.indexOf(def); T.id = def.id; T.name = def.name; T.halfW = def.halfW; T.wall = def.wall; T.model = def.model || null;
     const m = CP.length, dense = def.dense ? def.dense() : [];
     const cr = (a, b, c, d, t) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
     for (let i = 0; i < m && !def.dense; i++) {
@@ -632,7 +635,7 @@ const Sim = (() => {
     const a = Math.abs(c.off);
     // the pit lane: a paved lane beside the start straight, between the track edge and the wall
     let ps = bi * T.ds; if (ps > T.len / 2) ps -= T.len;
-    c.pitS = ps; c.inPit = c.off > T.halfW && ps > PIT.s0 && ps < PIT.s1; c.inLane = c.inPit && c.off > T.halfW + T.kerbW + 1 && ps > PIT.s0 + 45 && ps < PIT.s1 - 35;
+    c.pitS = ps; c.inPit = !T.model && c.off > T.halfW && ps > PIT.s0 && ps < PIT.s1; c.inLane = c.inPit && c.off > T.halfW + T.kerbW + 1 && ps > PIT.s0 + 45 && ps < PIT.s1 - 35;
     c.surface = a < T.halfW || c.inPit ? 'track' : a < T.halfW + T.kerbW ? 'kerb' : 'grass';
     c.wrongWay = c.vx * T.tx[bi] + c.vz * T.tz[bi] < -4;
     // barrier
@@ -694,7 +697,7 @@ const Sim = (() => {
     // pitting: a rival with worn tyres or a damaged car turns into the lane, holds the limit, stops in its own box, then rejoins
     const ai = c.ai; let pitCap = 0;
     if (ai && R.phase === 'race' && !c.finished) {
-      if (!ai.box && (c.wear > 0.62 || c.dmg > 0.4) && R.laps - c.lapsDone > 1 && (c.pitS < PIT.s0 - 170 || c.pitS > PIT.s1)) ai.box = 1;   // decided well before the entry, never beside it
+      if (!ai.box && !T.model && (c.wear > 0.62 || c.dmg > 0.4) && R.laps - c.lapsDone > 1 && (c.pitS < PIT.s0 - 170 || c.pitS > PIT.s1)) ai.box = 1;   // decided well before the entry, never beside it
       if (ai.box) {
         let pj = j * T.ds; if (pj > T.len / 2) pj -= T.len;
         const ps = c.pitS, laneC = (T.halfW + T.kerbW + 1 + T.wall - 0.5) / 2, mine = PIT.b0 + (c.slot % 6 + 0.5) * (PIT.b1 - PIT.b0) / 6;
@@ -1013,6 +1016,7 @@ const Sim = (() => {
 
   // ------------------------------------------------------------ ground and track
   // Everything that belongs to one circuit is built into this group, so it can be thrown away when another circuit is chosen.
+  const trackModels = {};
   let world = null, lamps = [], worldId = '', roadMat = null, photoSky = false, weather = 0;
   const unlit = [];                                              // things drawn without lighting, dimmed by hand at night
   // conditions: 0 dusk, 1 night, 2 rain
@@ -1036,6 +1040,16 @@ const Sim = (() => {
   function buildWorld() {
   if (world) { scene.remove(world); world.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   world = new THREE.Group(); scene.add(world); worldId = T.id; unlit.length = 0;
+  if (T.model) {                                                   // scenery from a model: nothing is generated, only the start line is painted on
+    lamps = []; roadMat = null;
+    const far = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000), new THREE.MeshLambertMaterial({ color: 0x3f4a2a })); far.rotation.x = -Math.PI / 2; far.position.y = -0.6; world.add(far);
+    const lineM = new THREE.Mesh(new THREE.PlaneGeometry(1.6, T.halfW * 2), new THREE.MeshBasicMaterial({ map: tCheck, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
+    lineM.rotation.x = -Math.PI / 2; lineM.rotation.z = -T.th[0]; lineM.position.set(T.x[0], 0.06, T.z[0]); world.add(lineM);
+    const id = T.id, put = src => { if (worldId !== id || !world) return; const m = src.clone(); m.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); world.add(m); };
+    if (trackModels[id]) put(trackModels[id]);
+    else if (THREE.GLTFLoader) { const L = new THREE.GLTFLoader(); if (window.MeshoptDecoder) L.setMeshoptDecoder(window.MeshoptDecoder); L.load((window.APEX_MODEL_BASE || 'models/') + T.model, g => { trackModels[id] = g.scene; put(g.scene); }, undefined, () => {}); }
+    applyWeather(); return;
+  }
   const clear = [];                                               // places the trees must leave alone
   let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
   for (let i = 0; i < T.n; i++) { minX = Math.min(minX, T.x[i]); maxX = Math.max(maxX, T.x[i]); minZ = Math.min(minZ, T.z[i]); maxZ = Math.max(maxZ, T.z[i]); }
@@ -1360,7 +1374,7 @@ const Sim = (() => {
   // Car models loaded from the models folder take the place of the built-in bodies.
   const custom = {}, modelState = {}, modelProg = {};
   const MODEL_BASE = window.APEX_MODEL_BASE || 'models/';        // set this to load the car models from another address
-  const CREDITS = {m3: ['2021 BMW M3 (G80)', 'twr422', 'CC BY 4.0'], zupra: ['2021 Toyota GR Supra A91-CF Edition', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], gt3rs: ['2023 Porsche 911 GT3 RS', 'Res1n', 'CC BY 4.0'], f226: ['Formula F226', 'CarlosCG31', 'CC BY 4.0'], snake: ['2026 Ford Shelby Super Snake Tekken 8', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], jesco: ['Koenigsegg Jesko Attack', 'amogusstrikesback2', 'CC BY 4.0'], eonr: ['2026 Tushek Aeon R Concept', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], evia: ['2024 Lotus Evija X', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], terzo: ['Lamborghini Terzo Millennio', 'amogusstrikesback2', 'CC BY 4.0'], tachion: ['RAESR Tachyon Tartarus', 'amogusstrikesback2', 'CC BY 4.0'], eone: ['Tushek Aeon E', 'amogusstrikesback2', 'CC BY 4.0'], sp3: ['Ferrari Daytona SP3', 'vecarz', 'CC BY-NC-SA 4.0'], avent: ['Lamborghini Aventador Roadster', 'vecarz', 'CC BY-NC 4.0'], sf26: ['F1 Ferrari SF26', 'vecarz', 'CC BY-NC-SA 4.0'], r26: ['2026 Audi R26', 'Dave Love', 'CC BY 4.0'], amr26: ['2026 Aston Martin AMR26', 'Dave Love', 'CC BY 4.0'], af1: ['Aston Martin formula 1 car', 'annabellecomstock', 'CC BY 4.0'], vantage: ['2020 Aston Martin Vantage GTE', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], mclf1: ['1997 McLaren F1 GT', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], driver: ['Race driver', 'BELAZ', 'CC BY 4.0']};
+  const CREDITS = {m3: ['2021 BMW M3 (G80)', 'twr422', 'CC BY 4.0'], zupra: ['2021 Toyota GR Supra A91-CF Edition', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], gt3rs: ['2023 Porsche 911 GT3 RS', 'Res1n', 'CC BY 4.0'], f226: ['Formula F226', 'CarlosCG31', 'CC BY 4.0'], snake: ['2026 Ford Shelby Super Snake Tekken 8', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], jesco: ['Koenigsegg Jesko Attack', 'amogusstrikesback2', 'CC BY 4.0'], eonr: ['2026 Tushek Aeon R Concept', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], evia: ['2024 Lotus Evija X', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], terzo: ['Lamborghini Terzo Millennio', 'amogusstrikesback2', 'CC BY 4.0'], tachion: ['RAESR Tachyon Tartarus', 'amogusstrikesback2', 'CC BY 4.0'], eone: ['Tushek Aeon E', 'amogusstrikesback2', 'CC BY 4.0'], sp3: ['Ferrari Daytona SP3', 'vecarz', 'CC BY-NC-SA 4.0'], avent: ['Lamborghini Aventador Roadster', 'vecarz', 'CC BY-NC 4.0'], sf26: ['F1 Ferrari SF26', 'vecarz', 'CC BY-NC-SA 4.0'], r26: ['2026 Audi R26', 'Dave Love', 'CC BY 4.0'], amr26: ['2026 Aston Martin AMR26', 'Dave Love', 'CC BY 4.0'], af1: ['Aston Martin formula 1 car', 'annabellecomstock', 'CC BY 4.0'], vantage: ['2020 Aston Martin Vantage GTE', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], mclf1: ['1997 McLaren F1 GT', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], driver: ['Race driver', 'BELAZ', 'CC BY 4.0'], driftpark: ['Drift Race Track Free', 'Nicholas-3D', 'CC BY-ND 4.0']};
   $('creditList').innerHTML = Object.keys(CREDITS).map(k => '<b>' + CREDITS[k][0] + '</b> by ' + CREDITS[k][1] + ' (' + CREDITS[k][2] + ')').join(' · ');
   const MODELS = {
     m3:      { file: '2021_bmw_m3_g80.glb', length: 4.79, paint: ['paint_shader_opaque'] },
@@ -1490,13 +1504,13 @@ const Sim = (() => {
   // The driver: one rigged figure, bent into a driving position once, then frozen into plain meshes so every car can carry a copy.
   const POSE = window.__pose || {
     Hips: [0.22, 0, 0], Spine: [-0.06, 0, 0], Neck: [-0.12, 0, 0],
-    LeftUpLeg: [1.45, 0, 0.05], RightUpLeg: [1.45, 0, -0.05], LeftLeg: [-0.85, 0, 0], RightLeg: [-0.85, 0, 0], LeftFoot: [0.35, 0, 0], RightFoot: [0.35, 0, 0],
-    LeftArm: [0.95, 0.1, 0.25], RightArm: [0.95, -0.1, -0.25], LeftForeArm: [0, 0, 0.55], RightForeArm: [0, 0, -0.55],
+    LeftUpLeg: [1.75, 0, 0.05], RightUpLeg: [1.75, 0, -0.05], LeftLeg: [-0.35, 0, 0], RightLeg: [-0.35, 0, 0], LeftFoot: [0.3, 0, 0], RightFoot: [0.3, 0, 0],
+    LeftArm: [0.95, 0, 0.95], RightArm: [0.95, 0, -0.95], LeftForeArm: [0, 0, 0.3], RightForeArm: [0, 0, -0.3],
   };
   const POSE_F = window.__poseF || {
     Hips: [0.75, 0, 0], Spine: [-0.2, 0, 0], Neck: [-0.45, 0, 0],
     LeftUpLeg: [1.0, 0, 0.03], RightUpLeg: [1.0, 0, -0.03], LeftLeg: [-0.3, 0, 0], RightLeg: [-0.3, 0, 0], LeftFoot: [0.5, 0, 0], RightFoot: [0.5, 0, 0],
-    LeftArm: [0.95, 0.1, 0.25], RightArm: [0.95, -0.1, -0.25], LeftForeArm: [0, 0, 0.7], RightForeArm: [0, 0, -0.7],
+    LeftArm: [0.95, 0, 0.95], RightArm: [0.95, 0, -0.95], LeftForeArm: [0, 0, 0.3], RightForeArm: [0, 0, -0.3],
   };
   let driverSrc = null, driverLow = null;
   function loadDriver() {
