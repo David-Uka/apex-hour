@@ -499,7 +499,7 @@ const Sim = (() => {
       blurb: 'The longtail from 1997. Light, a howling V12, the driver sat in the middle, and no driver aids when new.' },
     { id: 'senna', name: 'MacLaren Senna Widebody', cls: 'Track hypercar', hp: 800, nm: 800, kg: 1250, top: 335, awd: false, down: 2.40, grip: 1.13, rear: 1.09, slide: 0.24, steer: 1.05, body: 'super',
       blurb: 'Built for lap time and nothing else: huge wing, very light, twin-turbo V8.' },
-    { id: 'venom', name: 'Henesey Venom F5', cls: 'V8 hypercar', hp: 1817, nm: 1617, kg: 1385, top: 440, awd: false, down: 1.50, grip: 1.08, rear: 1.07, slide: 0.30, steer: 1.02, body: 'super',
+    { id: 'venom', name: 'Henesey Venom F5', cls: 'V8 hypercar', hp: 1817, nm: 1617, kg: 1385, top: 440, awd: false, down: 1.60, grip: 1.09, rear: 1.10, slide: 0.26, steer: 1.02, body: 'super',
       blurb: 'Over 1,800 horsepower through the rear wheels alone. Be patient with the throttle.' },
     { id: 'tuatara', name: 'SCC Tuatara Striker', cls: 'V8 hypercar', hp: 1750, nm: 1735, kg: 1247, top: 440, awd: false, down: 1.95, grip: 1.10, rear: 1.08, slide: 0.28, steer: 1.03, body: 'super',
       blurb: 'Slippery body with a track aero kit. Ferocious on any straight.' },
@@ -1427,6 +1427,15 @@ const Sim = (() => {
     eone:    { file: 'tushek_aeon_e.glb', length: 4.6, paint: ['carpaint', 'carpaint_custom01', 'carpaint_custom02', 'carpaint_custom03'] },
   };
   function prepModel(src, cfg, id) {
+    // Compressed models can store a part's positions as whole numbers to be scaled down when drawn. three.js r128 does not scale
+    // them when a script measures the part, so every size worked out below would be wrong. Convert those parts to plain numbers once.
+    const fixed = new Set();
+    src.traverse(o => {
+      const geo = o.isMesh && o.geometry, p = geo && geo.attributes.position; if (!p || !p.normalized || fixed.has(geo)) return; fixed.add(geo);
+      const arr = p.data ? p.data.array : p.array, k = arr instanceof Int16Array ? 1 / 32767 : arr instanceof Uint16Array ? 1 / 65535 : arr instanceof Int8Array ? 1 / 127 : arr instanceof Uint8Array ? 1 / 255 : 1;
+      const f = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { f[i * 3] = p.getX(i) * k; f[i * 3 + 1] = p.getY(i) * k; f[i * 3 + 2] = p.getZ(i) * k; }
+      geo.setAttribute('position', new THREE.BufferAttribute(f, 3)); geo.boundingBox = null; geo.boundingSphere = null;
+    });
     const root = new THREE.Group(), turn = new THREE.Group(); root.add(turn); turn.add(src);
     const bb = new THREE.Box3(), size = new THREE.Vector3(), ctr = new THREE.Vector3();
     const measure = () => { root.updateMatrixWorld(true); bb.setFromObject(root); bb.getSize(size); bb.getCenter(ctr); };
@@ -1638,8 +1647,17 @@ const Sim = (() => {
   }
   // models are fetched one at a time, when their car is first chosen, because some are large
   let modelCfg = null;
-  async function wantModel(id) {
-    if (!THREE.GLTFLoader || location.protocol === 'file:' || modelState[id]) return;
+  // Downloads are queued, two at a time, and the car you are looking at always goes to the front of the queue.
+  const modelQueue = []; let modelBusy = 0;
+  function wantModel(id, first) {
+    if (!THREE.GLTFLoader || location.protocol === 'file:') return;
+    if (modelState[id] === 'queued' && first) { modelQueue.splice(modelQueue.indexOf(id), 1); modelQueue.unshift(id); return; }
+    if (modelState[id]) return;
+    modelState[id] = 'queued'; if (first) modelQueue.unshift(id); else modelQueue.push(id); pumpModels();
+  }
+  function pumpModels() { while (modelBusy < 2 && modelQueue.length) { modelBusy++; loadModel(modelQueue.shift()); } }
+  const modelDone = () => { modelBusy = Math.max(0, modelBusy - 1); pumpModels(); };
+  async function loadModel(id) {
     modelState[id] = 'loading';
     const note = $('modelnote'), sp = Sim.SPECS.find(q => q.id === id);
     if (!modelCfg) { modelCfg = {}; try { const r = await fetch(MODEL_BASE + 'config.json'); if (r.ok) modelCfg = await r.json(); } catch (e) {} }
@@ -1648,12 +1666,12 @@ const Sim = (() => {
     const loader = new THREE.GLTFLoader(); if (window.MeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder);     // the models are stored compressed
     loader.load(MODEL_BASE + (c.file || id + '.glb'), g => {
       try { custom[id] = prepModel(g.scene, c, id); modelState[id] = 'ready'; } catch (e) { modelState[id] = 'failed'; console.warn('Car model "' + id + '" could not be used:', e); }
-      note.hidden = true;
+      note.hidden = true; modelDone();
       if (custom[id]) R.cars.forEach((c, i) => { if (c.style === id && models[i]) { scene.remove(models[i].g); models[i] = buildCar(c.color, c.style); } });
     }, e => {
       if (e && e.total) modelProg[id] = e.loaded / e.total;
       if (MODELS[id] && e && e.loaded) { note.hidden = false; note.textContent = 'Loading the ' + sp.name + ' model: ' + (e.total ? Math.round(e.loaded / e.total * 100) + '% of ' + Math.round(e.total / 1048576) + ' MB' : Math.round(e.loaded / 1048576) + ' MB so far'); }
-    }, () => { modelState[id] = 'failed'; note.hidden = !MODELS[id]; if (MODELS[id]) note.textContent = 'The ' + sp.name + ' model did not load, so it is using a stand-in body.'; });
+    }, () => { modelDone(); modelState[id] = 'failed'; note.hidden = !MODELS[id]; if (MODELS[id]) note.textContent = 'The ' + sp.name + ' model did not load, so it is using a stand-in body.'; });
   }
   function buildCar(color, styleId) {
     if (custom[styleId]) return buildCustom(color, styleId);
@@ -1716,7 +1734,9 @@ const Sim = (() => {
   function rebuildCars() {
     models.forEach(m => scene.remove(m.g));
     models = R.cars.map(c => buildCar(c.color, c.style));
-    for (const c of R.cars) wantModel(c.style);
+    // in the garage only your own car is fetched; the rivals' cars are fetched when a race starts
+    let garage = false; try { garage = mode === 'menu' && page === 'car'; } catch (e) {}          // not set yet on the very first call
+    wantModel(R.player.style, true); if (!garage) for (const c of R.cars) wantModel(c.style);
   }
   rebuildCars();
 
@@ -2049,7 +2069,7 @@ const Sim = (() => {
   const pageRows = () => page === 'car' ? [0, 1, 2] : [10, 11, 3, 4, 5, 6, 12, 13, 14, 7, 8, 9];
   function moveRow(d) { const l = pageRows(), i = l.indexOf(row); row = l[((i < 0 ? 0 : i) + d + l.length) % l.length]; paintMenu(); }
   function setPage(p) {
-    page = p; row = p === 'car' ? 1 : 4;
+    page = p; row = p === 'car' ? 1 : 4; if (p === 'race') for (const c of R.cars) wantModel(c.style, c === R.player);
     $('menu').className = 'panel page-' + p; $('pageHead').textContent = p === 'car' ? 'Garage' : 'Race setup · ' + Sim.SPECS[setup.car].name;
     orbit.idle = 9; paintMenu();
   }
@@ -2130,7 +2150,7 @@ const Sim = (() => {
     if (champ && champ.driver) { const d = champ.driver; o.car = crCar(d); o.grid = 'class'; o.color = PAINTS[d.paint]; o.skill = TIERS[d.tier][2]; o.laps = 3; o.me = d.name; }
     raceMode = champ ? 0 : setup.mode; tape = []; tapeT = 0;                // a championship visits every track in turn
     wakeAudio(); Sim.reset(o); syncTrack(); rebuildCars(); Sim.start(); $('lapTotal').textContent = R.laps; ghostReset();
-    mode = 'run'; resultsAt = 0; lastCount = -9; finalCalled = false; camTh = null; lbDone = false; radio = null;
+    mode = 'run'; resultsAt = 0; lastCount = -9; finalCalled = false; camTh = null; lbDone = false; radio = null; for (const c of R.cars) wantModel(c.style, c === R.player);
     $('call').textContent = ''; $('last').textContent = '-'; $('last').className = '';
     show(null);
   }
