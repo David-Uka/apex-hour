@@ -57,6 +57,7 @@ Car models are the work of their authors on Sketchfab and are used under Creativ
 | 2020 Aston Martin Vantage GTE | Ddiaz Design | CC BY-NC-SA 4.0 |
 | 1997 McLaren F1 GT | Ddiaz Design | CC BY-NC-SA 4.0 |
 | Race driver | BELAZ | CC BY 4.0 |
+| [20 NPC Characters Pack - Lowpoly](https://sketchfab.com/3d-models/20-npc-characters-pack-lowpoly-be953ba983844586895ef8caf303e3f4) (the crowd, rendered to flat pictures) | Sketchfab user `antisemitic` | CC BY 4.0 |
 | Drift Race Track Free (Drift Park scenery, unmodified apart from file compression) | Nicholas-3D | CC BY-ND 4.0 |
 
 Sky, ground and tree assets are from Poly Haven (CC0). The 3D engine is three.js (MIT).

@@ -1157,6 +1157,8 @@ const Sim = (() => {
   gantry.position.copy(along(0, 0, 0)); gantry.rotation.y = -T.th[0]; world.add(gantry);
   const standAt = Math.round(40 / T.ds);
   // a grandstand: stepped concrete tiers, a roof on posts, and a crowd of simple seated figures
+  const crowdMat = new THREE.MeshBasicMaterial({ alphaTest: 0.5, side: THREE.DoubleSide, visible: false });
+  new THREE.TextureLoader().load('assets/crowd.png', t => { t.encoding = THREE.sRGBEncoding; crowdMat.map = t; crowdMat.visible = true; crowdMat.needsUpdate = true; });
   function makeStand(len, tiers) {
     const g = new THREE.Group(), depth = 0.95, rise = 0.55;
     const conc = new THREE.MeshStandardMaterial({ color: 0x9a968c, roughness: 0.9 }), white = new THREE.MeshStandardMaterial({ color: 0xf1ede2, roughness: 0.6 }), dark = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.7 });
@@ -1172,18 +1174,18 @@ const Sim = (() => {
     // the crowd
     const seatsPer = Math.floor(len / 0.62), spots = [];
     for (let t = 0; t < tiers; t++) for (let i = 0; i < seatsPer; i++) if (Math.random() < 0.78) spots.push([-len / 2 + 0.4 + i * 0.62 + rnd(-0.08, 0.08), rise * (t + 1) + 0.6, t * depth + rnd(-0.1, 0.1)]);
-    const bodies = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.19, 0.25, 0.62, 6), new THREE.MeshLambertMaterial({ color: 0xffffff }), spots.length);
-    const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 7, 5), new THREE.MeshLambertMaterial({ color: 0xffffff }), spots.length);
-    const d = new THREE.Object3D(), col = new THREE.Color();
-    const SHIRTS = [0xe8412c, 0xffcf33, 0xf4efe6, 0x2f6bff, 0x21b36b, 0x1c1e24, 0xd98a5b, 0x8f2fd1, 0xff7a1a, 0x9aa3ad, 0x1f3f8f, 0xc8281c], SKIN = [0xf1c9a5, 0xd9a273, 0xa9714b, 0x7a4a2e, 0x5a3420, 0xe6b58e];
-    spots.forEach((q, i) => {
-      const hgt = rnd(0.85, 1.12);
-      d.position.set(q[0], q[1] + 0.31 * hgt, q[2]); d.scale.set(1, hgt, 1); d.rotation.y = rnd(0, 6); d.updateMatrix(); bodies.setMatrixAt(i, d.matrix);
-      bodies.setColorAt(i, col.setHex(SHIRTS[Math.floor(Math.random() * SHIRTS.length)]).convertSRGBToLinear());
-      d.position.set(q[0] + rnd(-0.03, 0.03), q[1] + 0.62 * hgt + 0.13, q[2]); d.scale.setScalar(rnd(0.9, 1.08)); d.updateMatrix(); heads.setMatrixAt(i, d.matrix);
-      heads.setColorAt(i, col.setHex(SKIN[Math.floor(Math.random() * SKIN.length)]).convertSRGBToLinear());
+    // each spectator is a flat picture of one of twenty people, cropped at the shoulders, standing on their step and facing the track
+    const d = new THREE.Object3D(), PEOPLE = 20, CROP = 0.22, lists = Array.from({ length: PEOPLE }, () => []);
+    spots.forEach(q => lists[Math.floor(Math.random() * PEOPLE)].push(q));
+    if (!unlit.includes(crowdMat)) unlit.push(crowdMat);
+    lists.forEach((list, k) => {
+      if (!list.length) return;
+      const geo = new THREE.PlaneGeometry(0.4, 1.72); geo.translate(0, 0.86, 0);
+      const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (k + CROP + uv.getX(i) * (1 - 2 * CROP)) / PEOPLE);
+      const im = new THREE.InstancedMesh(geo, crowdMat, list.length);
+      list.forEach((q, i) => { const sc = rnd(0.9, 1.05); d.position.set(q[0], q[1], q[2]); d.rotation.set(0, Math.PI, 0); d.scale.set(sc, sc, 1); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
+      g.add(im);
     });
-    g.add(bodies, heads);
     return g;
   }
   const stand = makeStand(70, 12);
@@ -1374,7 +1376,7 @@ const Sim = (() => {
   // Car models loaded from the models folder take the place of the built-in bodies.
   const custom = {}, modelState = {}, modelProg = {};
   const MODEL_BASE = window.APEX_MODEL_BASE || 'models/';        // set this to load the car models from another address
-  const CREDITS = {m3: ['2021 BMW M3 (G80)', 'twr422', 'CC BY 4.0'], zupra: ['2021 Toyota GR Supra A91-CF Edition', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], gt3rs: ['2023 Porsche 911 GT3 RS', 'Res1n', 'CC BY 4.0'], f226: ['Formula F226', 'CarlosCG31', 'CC BY 4.0'], snake: ['2026 Ford Shelby Super Snake Tekken 8', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], jesco: ['Koenigsegg Jesko Attack', 'amogusstrikesback2', 'CC BY 4.0'], eonr: ['2026 Tushek Aeon R Concept', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], evia: ['2024 Lotus Evija X', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], terzo: ['Lamborghini Terzo Millennio', 'amogusstrikesback2', 'CC BY 4.0'], tachion: ['RAESR Tachyon Tartarus', 'amogusstrikesback2', 'CC BY 4.0'], eone: ['Tushek Aeon E', 'amogusstrikesback2', 'CC BY 4.0'], sp3: ['Ferrari Daytona SP3', 'vecarz', 'CC BY-NC-SA 4.0'], avent: ['Lamborghini Aventador Roadster', 'vecarz', 'CC BY-NC 4.0'], sf26: ['F1 Ferrari SF26', 'vecarz', 'CC BY-NC-SA 4.0'], r26: ['2026 Audi R26', 'Dave Love', 'CC BY 4.0'], amr26: ['2026 Aston Martin AMR26', 'Dave Love', 'CC BY 4.0'], af1: ['Aston Martin formula 1 car', 'annabellecomstock', 'CC BY 4.0'], vantage: ['2020 Aston Martin Vantage GTE', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], mclf1: ['1997 McLaren F1 GT', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], driver: ['Race driver', 'BELAZ', 'CC BY 4.0'], driftpark: ['Drift Race Track Free', 'Nicholas-3D', 'CC BY-ND 4.0']};
+  const CREDITS = {m3: ['2021 BMW M3 (G80)', 'twr422', 'CC BY 4.0'], zupra: ['2021 Toyota GR Supra A91-CF Edition', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], gt3rs: ['2023 Porsche 911 GT3 RS', 'Res1n', 'CC BY 4.0'], f226: ['Formula F226', 'CarlosCG31', 'CC BY 4.0'], snake: ['2026 Ford Shelby Super Snake Tekken 8', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], jesco: ['Koenigsegg Jesko Attack', 'amogusstrikesback2', 'CC BY 4.0'], eonr: ['2026 Tushek Aeon R Concept', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], evia: ['2024 Lotus Evija X', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], terzo: ['Lamborghini Terzo Millennio', 'amogusstrikesback2', 'CC BY 4.0'], tachion: ['RAESR Tachyon Tartarus', 'amogusstrikesback2', 'CC BY 4.0'], eone: ['Tushek Aeon E', 'amogusstrikesback2', 'CC BY 4.0'], sp3: ['Ferrari Daytona SP3', 'vecarz', 'CC BY-NC-SA 4.0'], avent: ['Lamborghini Aventador Roadster', 'vecarz', 'CC BY-NC 4.0'], sf26: ['F1 Ferrari SF26', 'vecarz', 'CC BY-NC-SA 4.0'], r26: ['2026 Audi R26', 'Dave Love', 'CC BY 4.0'], amr26: ['2026 Aston Martin AMR26', 'Dave Love', 'CC BY 4.0'], af1: ['Aston Martin formula 1 car', 'annabellecomstock', 'CC BY 4.0'], vantage: ['2020 Aston Martin Vantage GTE', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], mclf1: ['1997 McLaren F1 GT', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], driver: ['Race driver', 'BELAZ', 'CC BY 4.0'], driftpark: ['Drift Race Track Free', 'Nicholas-3D', 'CC BY-ND 4.0'], crowd: ['20 NPC Characters Pack - Lowpoly', 'its author on Sketchfab', 'CC BY 4.0']};
   $('creditList').innerHTML = Object.keys(CREDITS).map(k => '<b>' + CREDITS[k][0] + '</b> by ' + CREDITS[k][1] + ' (' + CREDITS[k][2] + ')').join(' · ');
   const MODELS = {
     m3:      { file: '2021_bmw_m3_g80.glb', length: 4.79, paint: ['paint_shader_opaque'] },
@@ -1387,7 +1389,7 @@ const Sim = (() => {
     evia:    { file: '2024_lotus_evija_x.glb', length: 4.6 },
     terzo:   { file: 'lamborghini_terzo_millenio.glb', length: 4.7, paint: ['carpaint'] },
     tachion: { file: 'raesr_tachyon_tartarus.glb', length: 4.9, paint: ['carpaint.001'] },
-    sp3:     { file: 'ferrari_daytona_sp3__www.vecarz.com.glb', length: 4.69, paint: ['Carpaint'] },
+    sp3:     { file: 'ferrari_daytona_sp3__www.vecarz.com.glb', length: 4.69, paint: ['Carpaint'], mirror: true },
     avent:   { file: 'lamborghini_aventador_roadster__www.vecarz.com.glb', length: 4.8 },
     sf26:    { file: 'f1-ferrari_sf26.glb', length: 5.5 },
     r26:     { file: '2026_audi_r26.glb', length: 5.5 },
@@ -1559,7 +1561,15 @@ const Sim = (() => {
       if (W) { x = W.x - (low ? 0.2 : 0.52); y = W.y - (single ? 0.5 : low ? 0.42 : 0.3); z = W.z; }
       else { x = seat[0] - 0.08 + (low && !single ? 0.35 : 0); y = seat[1] - 0.66; z = -seat[2]; }
       if (m.roof) y = Math.min(y, m.roof - (single ? 0.98 : low ? 0.8 : 0.95));     // the helmet stays under the roof, or under the roll hoop
-      const d = (low ? driverLow : driverSrc).clone(); d.position.set(x, Math.max(y, 0.14), z); m.body.add(d); m.driver = d; m.seatZ = z;
+      const d = (low ? driverLow : driverSrc).clone(); d.position.set(x, Math.max(y, 0.14), z);
+      const cut = (single ? 0.07 : low ? 0.14 : 0.2) - d.position.y;                // the car floor, measured from the driver's hips
+      d.traverse(o => {
+        if (!o.isMesh) return;
+        const g0 = o.geometry, p = g0.attributes.position, ix = g0.index.array, keep = [];
+        for (let i = 0; i < ix.length; i += 3) if (Math.max(p.getY(ix[i]), p.getY(ix[i + 1]), p.getY(ix[i + 2])) >= cut) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+        const g1 = new THREE.BufferGeometry(); for (const k in g0.attributes) g1.setAttribute(k, g0.attributes[k]); g1.setIndex(keep); o.geometry = g1;
+      });
+      m.body.add(d); m.driver = d; m.seatZ = z;
     });
   }
   // Headlamps and tail lamps: a glow on each lamp and the light they throw on the road. Hidden by day.
@@ -1585,7 +1595,8 @@ const Sim = (() => {
   }
   function buildCustom(color, id) {
     const src = custom[id], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    const inst = src.root.clone(true); body.add(inst);
+    const inst = src.root.clone(true), mir = !!(MODELS[id] && MODELS[id].mirror);
+    if (mir) { const flipG = new THREE.Group(); flipG.scale.z = -1; flipG.add(inst); body.add(flipG); } else body.add(inst);
     const col = new THREE.Color(color).convertSRGBToLinear(), done = new Map(), spin = [], steer = [];
     inst.traverse(o => {
       if (o.userData.spinAxis) spin.push(o);
@@ -1596,7 +1607,7 @@ const Sim = (() => {
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
     scene.add(g); setTimeout(seatDrivers, 0);
-    return { g, body, wheels: [], pivots: [], tail: { color: { setHex() {} } }, spin, steer, lamp: addLamps(g, body, id), wheelAt: findWheel(inst, g), roof: new THREE.Box3().setFromObject(inst).max.y };
+    return { g, body, wheels: [], pivots: [], tail: { color: { setHex() {} } }, spin, steer, mir, lamp: addLamps(g, body, id), wheelAt: findWheel(inst, g), roof: new THREE.Box3().setFromObject(inst).max.y };
   }
   // models are fetched one at a time, when their car is first chosen, because some are large
   let modelCfg = null;
@@ -2349,8 +2360,8 @@ const Sim = (() => {
       const st = c.delta;
       m.pivots.forEach(p => { p.rotation.y = -st; });
       m.wheels.forEach(w => { w.rotation.z -= c.vl / 0.36 * dt; });
-      if (m.spin) m.spin.forEach(o => o.rotateOnAxis(spinV.fromArray(o.userData.spinAxis), -c.vl / o.userData.r * dt));
-      if (m.steer) m.steer.forEach(o => o.quaternion.fromArray(o.userData.q0).multiply(steerQ.setFromAxisAngle(spinV.fromArray(o.userData.steerAxis), -st)));
+      if (m.spin) m.spin.forEach(o => o.rotateOnAxis(spinV.fromArray(o.userData.spinAxis), (m.mir ? 1 : -1) * c.vl / o.userData.r * dt));
+      if (m.steer) m.steer.forEach(o => o.quaternion.fromArray(o.userData.q0).multiply(steerQ.setFromAxisAngle(spinV.fromArray(o.userData.steerAxis), m.mir ? st : -st)));
       m.tail.color.setHex(c.brake > 0.05 ? 0xff2412 : 0x5a0d08);
       if (m.lamp) { m.lamp.rig.visible = lampsOn > 0; if (lampsOn) { const k = c.brake > 0.05 ? 1.1 : 0.55; m.lamp.tails[0].scale.setScalar(k); m.lamp.tails[1].scale.setScalar(k); m.lamp.pool.material.opacity = (c === R.player ? 0.6 : 0.45) * (0.5 + lampsOn * 0.5); } }
       // smoke and rubber
