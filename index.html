@@ -161,6 +161,7 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
 <canvas id="view"></canvas>
 
 <button id="soundnote" type="button" hidden></button>
+<div id="replayTag" hidden style="position:fixed;z-index:30;left:50%;bottom:6vh;transform:translateX(-50%);font-family:var(--font-display);font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--signal);text-shadow:0 2px 8px #000">Replay · press any key to leave</div>
 <div id="rush"></div>
 <div id="touch" hidden><button id="tL" type="button" aria-label="Steer left">&#9664;</button><button id="tR" type="button" aria-label="Steer right">&#9654;</button><button id="tBrake" type="button">Brake</button><button id="tGas" type="button">Gas</button><button id="tHand" type="button">Drift</button><button id="tPause" type="button" aria-label="Pause">II</button></div>
 <div class="hud" id="hud" hidden>
@@ -182,6 +183,7 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
     <div class="row"><div class="gear" id="gear">1</div><div><span id="speed">0</span> <span class="unit">km/h</span></div></div>
     <div class="rpm"><i id="rpm"></i></div>
     <div id="tag"></div>
+    <div class="sub" id="wearLine" style="text-align:right"></div>
   </div>
   <div id="lights" hidden><i></i><i></i><i></i></div>
   <div id="call"></div>
@@ -220,6 +222,7 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
     </div>
     <div class="opt" data-row="2"><div class="label">Paint</div><div class="seg" id="paints"></div></div>
     <div class="opt" data-row="10"><div class="label">Mode</div><div class="seg small" id="modeSeg"></div></div>
+    <div class="opt" data-row="11"><div class="label">Weather</div><div class="seg small" id="wxSeg"></div></div>
     <div class="opt" data-row="3"><div class="label">Laps</div><div class="seg" id="lapsSeg"></div></div>
     <div class="opt" data-row="4"><div class="label">Track</div><div class="seg small" id="trackSeg"></div></div>
     <div class="opt" data-row="5"><div class="label">Rivals</div><div class="seg small" id="diffSeg"></div></div>
@@ -279,6 +282,7 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
   <p class="note" id="champNote" hidden></p>
   <p class="note" id="resDrift"></p>
   <button class="cta" id="again" type="button">Race again</button>
+  <button class="cta" id="replayBtn" type="button" style="background:var(--paper)">Watch replay</button>
   <button class="cta" id="garage" type="button" style="background:var(--paper)">Change car</button>
   <p class="note">Press A on the controller or Enter to race again, B or Backspace for the garage.</p>
 </section>
@@ -427,7 +431,7 @@ const Sim = (() => {
   function makeCar(name, color, slot, ai, spec) {
     const back = 9 + slot * 7.5, idx = (T.n - Math.round(back / T.ds)) % T.n, off = slot % 2 ? 2.7 : -2.7;
     return { name, color, ai, spec, style: spec.id, auto: !!ai,
-      x: T.x[idx] + T.nx[idx] * off, z: T.z[idx] + T.nz[idx] * off, y: T.y[idx], grade: 0, gy: 0, kHere: 0, camHere: 0, vmax: 0, gear: 1, manual: false, limiter: false, tow: 0, helped: 0, aids: false, th: T.th[idx], vx: 0, vz: 0, om: 0,
+      x: T.x[idx] + T.nx[idx] * off, z: T.z[idx] + T.nz[idx] * off, y: T.y[idx], grade: 0, gy: 0, kHere: 0, camHere: 0, vmax: 0, gear: 1, manual: false, limiter: false, tow: 0, helped: 0, aids: false, wear: 0, dmg: 0, pit: 0, th: T.th[idx], vx: 0, vz: 0, om: 0,
       steer: 0, throttle: 0, brake: 0, hand: false, ax: 0, ay: 0, slipF: 0, slipR: 0, spin: 0, drift: 0, beta: 0, combo: 0, comboT: 0, driftPts: 0, driftBest: 0, lost: 0, banked: 0, bankT: 0, delta: 0,
       idx, dist: -Math.round(back / T.ds), prog: -back / T.ds, off, surface: 'track',
       lapsDone: -1, lapStart: 0, last: 0, best: 0, finished: false, finishTime: 0,
@@ -458,7 +462,7 @@ const Sim = (() => {
     c.throttle = inp.throttle; c.brake = inp.brake; c.hand = !!inp.hand;
 
     const grass = c.surface === 'grass';
-    const mu = (grass ? 0.62 : c.surface === 'kerb' ? 1.15 : 1.3) * S.grip;
+    const mu = (grass ? 0.62 : c.surface === 'kerb' ? 1.15 : 1.3) * S.grip * R.grip * (1 - 0.16 * c.wear);        // a wet track and worn tyres both cost grip
     const down = S.down * (M / 1150) * vl * vl;                                   // aero load
     const shift = c.ax * M * CG_H / WHEELBASE;                     // weight moves back under power, forward under brakes
     const press = 1 + Math.min(1.3, speed * speed * c.kHere * Math.abs(c.camHere) / G);   // a banked corner presses the car into the road
@@ -482,7 +486,7 @@ const Sim = (() => {
     const tracLimit = S.awd ? mu * Wf * 0.6 + muR * Wr : muR * Wr;
     let burn = 0;                                                  // how hard the rear tyres are being spun, 0 to 1
     if (inp.throttle > 0) {
-      drive = inp.throttle * Math.min(S.fmax, S.power * (c.powerK || 1) / Math.max(speed, 6));
+      drive = inp.throttle * Math.min(S.fmax, S.power * (c.powerK || 1) * (1 - 0.3 * c.dmg) / Math.max(speed, 6));   // a damaged car loses power
       if (vl > S.top / 3.6) drive *= Math.max(0, 1 - (vl - S.top / 3.6) * 0.5);      // top speed
       if (c.manual) {
         // in a manual the engine only pulls properly in the right gear: weak when the revs are low, nothing on the limiter
@@ -562,6 +566,7 @@ const Sim = (() => {
         c.vx -= nx * vn * 1.3; c.vz -= nz * vn * 1.3;
         const scrub = 1 - Math.min(0.25, vn * 0.02); c.vx *= scrub; c.vz *= scrub;
         c.om *= 0.7; c.wallHit = Math.max(c.wallHit, vn);
+        if (vn > 4) c.dmg = Math.min(1, c.dmg + (vn - 4) * 0.03 * (c.ai && c !== R.player ? 0.4 : 1));
       }
     }
   }
@@ -582,6 +587,7 @@ const Sim = (() => {
         a.om += sa * -j * (-Math.sin(a.th) * nx + Math.cos(a.th) * nz) * -0.05;
         b.om += sb * j * (-Math.sin(b.th) * nx + Math.cos(b.th) * nz) * -0.05;
         a.carHit = Math.max(a.carHit, -rel); b.carHit = Math.max(b.carHit, -rel);
+        if (rel < -5) { a.dmg = Math.min(1, a.dmg + (-rel - 5) * 0.012); b.dmg = Math.min(1, b.dmg + (-rel - 5) * 0.012); }
       }
     }
   }
@@ -596,16 +602,22 @@ const Sim = (() => {
     for (const o of cars) {
       if (o === c) continue;
       const gap = o.prog - c.prog;
+      const bold = c.ai && c.ai.aggr !== undefined ? c.ai.aggr : 0.5;
       if (gap > 0 && gap < 9 && Math.abs(o.off - c.off) < 2.4) {
         off += (o.off > c.off ? -1 : 1) * 2.8;
-        if (gap < 3.5 && o.speed < sp) lift = 1;
+        if (gap < 4.6 - 2.4 * bold && o.speed < sp) lift = 1;
       }
     }
     off = clamp(off, -4.6, 4.6);
     const txp = T.x[j] + T.nx[j] * off, tzp = T.z[j] + T.nz[j] * off;
     const ang = wrapA(Math.atan2(tzp - c.z, txp - c.x) - c.th);
     const steer = clamp(ang / maxSteer(sp) * 1.1, -1, 1);
-    const target = T.vT[(c.idx + 1 + Math.round(sp * 0.12 / T.ds)) % n] * skill * (c.finished ? 0.6 : 1) * Math.sqrt(c.spec.grip) * (1 + (c.spec.down - 1.15) * 0.03);
+    let slip = 1;
+    if (c.ai && c.ai.next !== undefined && R.phase === 'race') {       // now and then a rival carries too much speed into a corner
+      if (R.t > c.ai.next) { c.ai.until = R.t + 1.1 + Math.random(); c.ai.next = R.t + 20 + Math.random() * 45 * (1.3 - c.ai.aggr * 0.6); }
+      if (R.t < c.ai.until) slip = 1.06 + 0.05 * c.ai.aggr;
+    }
+    const target = T.vT[(c.idx + 1 + Math.round(sp * 0.12 / T.ds)) % n] * skill * slip * (c.finished ? 0.6 : 1) * Math.sqrt(c.spec.grip * R.grip) * (1 - 0.07 * c.wear) * (1 + (c.spec.down - 1.15) * 0.03);
     let throttle = clamp((target - sp) * 0.6, 0, 1) * (1 - 0.5 * Math.abs(c.steer)), brake = sp > target + 0.3 ? clamp((sp - target) * 0.9, 0, 1) : 0;
     throttle *= 1 - Math.max(0, c.spec.slide - 0.28) * 1.6 * Math.min(1, Math.abs(c.steer) * 3);   // rivals feed the power in gently in a loose car
     if (lift) { throttle = 0; brake = Math.max(brake, 0.3); }
@@ -619,8 +631,9 @@ const Sim = (() => {
   }
 
   // ---- race
-  const R = { phase: 'grid', t: -3.6, laps: 3, cars: [], player: null };
-  const RIVALS = [['Okoro', '#2f6bff', 0.94], ['Varga', '#f2f2ee', 0.915], ['Lindqvist', '#21b36b', 0.89], ['Tanaka', '#ff7a1a', 0.865], ['Moreau', '#9a52e0', 0.84]];
+  const R = { grip: 1, phase: 'grid', t: -3.6, laps: 3, cars: [], player: null };
+  // name, colour, pace, aggression: bold drivers follow closer and brake later, and everyone makes the odd mistake
+  const RIVALS = [['Okoro', '#2f6bff', 0.94, 0.8], ['Varga', '#f2f2ee', 0.915, 0.3], ['Lindqvist', '#21b36b', 0.89, 0.5], ['Tanaka', '#ff7a1a', 0.865, 0.95], ['Moreau', '#9a52e0', 0.84, 0.15]];
   function reset(o) {
     o = o || {};
     if (o.track !== undefined && o.track !== T.index) setTrack(o.track);
@@ -634,11 +647,12 @@ const Sim = (() => {
     R.laps = o.laps || 3;
     R.cars = (o.solo ? [] : RIVALS).map((r, i) => {
       const skill = r[2] + (o.skill || 0);
-      const c = makeCar(r[0], r[1], i, { skill, lane: i % 2 ? 2.2 : -2.2 }, pool[(from + i * (pool.length % 2 ? 2 : 1)) % pool.length]);
+      const c = makeCar(r[0], r[1], i, { skill, lane: i % 2 ? 2.2 : -2.2, aggr: r[3], next: 12 + Math.random() * 30, until: 0 }, pool[(from + i * (pool.length % 2 ? 2 : 1)) % pool.length]);
       c.powerK = 0.9 + skill * 0.08;
       return c;
     });
     R.player = makeCar('You', o.color || '#e8412c', o.solo ? 0 : 5, null, mine);
+    R.grip = o.wet ? 0.78 : 1;
     R.player.manual = !!o.manual; R.assist = !!o.assist; R.autogas = !!o.autogas; R.player.aids = !!o.assist;
     R.cars.push(R.player);
     R.phase = 'grid'; R.t = -3.6;
@@ -655,10 +669,16 @@ const Sim = (() => {
     }
     for (const c of R.cars) {
       let u = c.auto ? drive(c, R.cars) : inp;
+      // tyres wear with distance and wear faster when they slide
+      c.wear = Math.min(1, c.wear + (c.speed / 40000 + Math.max(0, c.slipR - 0.08) * c.speed / 9000) * dt * (c.auto ? 0.6 : 1));
+      if (c.pit > 0) {                                                  // pit stop: held still while the crew fits tyres and repairs the car
+        u = { steer: 0, throttle: 0, brake: 1 };
+        if (c.speed < 1) { c.pit -= dt; if (c.pit <= 0) { c.pit = 0; c.wear = 0; c.dmg = 0; } }
+      }
       if (!c.auto && R.assist) {
         // driving aids: the car brakes itself for the corner ahead, and will not take more throttle than the corner it is in
         // allows, so pressing the pedal mid-corner holds the speed instead of pushing the car wide
-        const k = Math.sqrt(c.spec.grip) * 0.9;                             // a margin, since nobody drives the perfect line
+        const k = Math.sqrt(c.spec.grip * R.grip) * (1 - 0.07 * c.wear) * 0.9;                             // a margin, since nobody drives the perfect line
         const ahead = T.vT[(c.idx + 2 + Math.round(c.speed * 0.16 / T.ds)) % T.n] * k, here = Math.min(ahead, T.vT[c.idx] * k, T.vT[(c.idx + 6) % T.n] * k);
         const need = clamp((c.speed - ahead) * 0.7, 0, 1), room = clamp((here - c.speed) * 0.35, 0, 1);
         const gas = R.autogas && inp.brake < 0.1 && R.phase === 'race' ? 1 : inp.throttle;       // auto accelerate: full throttle unless you brake
@@ -684,6 +704,8 @@ const Sim = (() => {
       if (done > c.lapsDone) {
         if (c.lapsDone >= 0) { c.last = R.t - c.lapStart; if (!c.best || c.last < c.best) c.best = c.last; }
         c.lapsDone = done; c.lapStart = R.t;
+        // crossing the line slowly (under 80 km/h) with worn tyres or damage calls the car in for a pit stop
+        if (c === R.player && !c.auto && done < R.laps && c.speed < 22.2 && (c.wear > 0.12 || c.dmg > 0.08)) c.pit = 4;
         if (done >= R.laps && !c.finished) {
           c.finished = true; c.finishTime = R.t; c.auto = true;
           if (!c.ai) c.ai = { skill: 0.8, lane: 0 };
@@ -764,17 +786,17 @@ const Sim = (() => {
   // ------------------------------------------------------------ sky and light
   const SUN = new THREE.Vector3(-0.62, 0.24, -0.71).normalize();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5200, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, map: { value: null }, useMap: { value: 0 }, az: { value: Math.atan2(SUN.z, SUN.x) } },
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, map: { value: null }, useMap: { value: 0 }, az: { value: Math.atan2(SUN.z, SUN.x) }, dim: { value: new THREE.Vector3(1, 1, 1) }, sat: { value: 1 } },
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: [
-      'varying vec3 d; uniform vec3 sun; uniform sampler2D map; uniform float useMap, az;',
+      'varying vec3 d; uniform vec3 sun; uniform sampler2D map; uniform float useMap, az, sat; uniform vec3 dim;',
       'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }',
       'float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), f.x), mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x), f.y); }',
       'float fbm(vec2 p){ float a = 0.5, t = 0.0; for (int k = 0; k < 4; k++) { t += a * noise(p); p *= 2.03; a *= 0.5; } return t; }',
       'void main(){ vec3 n = normalize(d); float h = clamp(n.y, 0.0, 1.0);',
       // with a sky photograph loaded, look it up by direction (the sun in the picture sits at 0.6 across)
       'if (useMap > 0.5) { float u = fract((atan(n.z, n.x) - az) / 6.2831853 + 0.6); float v = asin(clamp(n.y, -1.0, 1.0)) / 3.14159265 + 0.5;',
-      '  gl_FragColor = vec4(texture2D(map, vec2(u, max(v, 0.503))).rgb, 1.0); return; }',
+      '  vec3 px = texture2D(map, vec2(u, max(v, 0.503))).rgb; px = mix(vec3(dot(px, vec3(0.333))), px, sat) * dim; gl_FragColor = vec4(px, 1.0); return; }',
       'vec3 top = vec3(0.16,0.27,0.52), mid = vec3(0.55,0.56,0.70), hor = vec3(0.98,0.74,0.52);',
       'vec3 c = mix(hor, mid, smoothstep(0.0,0.22,h)); c = mix(c, top, smoothstep(0.15,0.8,h));',
       'if (n.y > 0.02) { vec2 q = n.xz / (n.y + 0.12) * 1.5; float cl = smoothstep(0.5, 0.8, fbm(q + 3.0));',
@@ -782,7 +804,7 @@ const Sim = (() => {
       'float s = max(dot(n, normalize(sun)), 0.0);',
       'c += vec3(1.0,0.62,0.30) * pow(s, 6.0) * 0.45 + vec3(1.0,0.93,0.78) * pow(s, 700.0) * 2.0;',
       'if (n.y < 0.0) c = mix(hor, vec3(0.91,0.71,0.56), clamp(-n.y*6.0,0.0,1.0));',
-      'gl_FragColor = vec4(c,1.0); }'].join('\n'),
+      'c = mix(vec3(dot(c, vec3(0.333))), c, sat) * dim; gl_FragColor = vec4(c,1.0); }'].join('\n'),
   }));
   scene.add(sky);
   const hemi = new THREE.HemisphereLight(0xbfd2ff, 0x6a5234, 0.5); scene.add(hemi);
@@ -838,15 +860,14 @@ const Sim = (() => {
   function applyGfx() {
     const want = gfxLow ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     if (renderer.getPixelRatio() !== want) { renderer.setPixelRatio(want); resize(); }
-    scene.environment = gfxLow ? null : envTex; hemi.intensity = scene.environment ? 0.22 : 0.5;
+    scene.environment = gfxLow || weather === 1 ? null : envTex; applyWeather();
     if (renderer.shadowMap.enabled === gfxLow) { renderer.shadowMap.enabled = !gfxLow; sun.castShadow = !gfxLow; scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
   }
   function applyPhotos() {
     if (photos.sky) {
       const t = photos.sky; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true;
       sky.material.uniforms.map.value = t; sky.material.uniforms.useMap.value = 1;
-      scene.fog.color.set(0x9aa3bb).convertSRGBToLinear();
-      sun.color.set(0xffc58f); sun.intensity = 1.5;
+      photoSky = true; applyWeather();
       try {
         // reflections of the sky on paint and glass, used only if this machine draws them correctly
         const et = t.clone(); et.mapping = THREE.EquirectangularReflectionMapping; et.encoding = THREE.sRGBEncoding; et.needsUpdate = true;
@@ -890,10 +911,28 @@ const Sim = (() => {
 
   // ------------------------------------------------------------ ground and track
   // Everything that belongs to one circuit is built into this group, so it can be thrown away when another circuit is chosen.
-  let world = null, lamps = [], worldId = '';
+  let world = null, lamps = [], worldId = '', roadMat = null, photoSky = false, weather = 0;
+  const unlit = [];                                              // things drawn without lighting, dimmed by hand at night
+  // conditions: 0 dusk, 1 night, 2 rain
+  const headlight = new THREE.SpotLight(0xfff1d6, 0, 90, 0.5, 0.45, 1.2); scene.add(headlight, headlight.target);
+  const RAIN_N = 700, rainG = new THREE.BufferGeometry(); rainG.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(RAIN_N * 6), 3));
+  const rain = new THREE.LineSegments(rainG, new THREE.LineBasicMaterial({ color: 0xcfd8e6, transparent: true, opacity: 0.45, fog: false })); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
+  const drops = []; for (let i = 0; i < RAIN_N; i++) drops.push([rnd(-22, 22), rnd(0, 16), rnd(-22, 22)]);
+  function applyWeather() {
+    const night = weather === 1, wet = weather === 2, U = sky.material.uniforms;
+    U.dim.value.set(night ? 0.07 : wet ? 0.55 : 1, night ? 0.09 : wet ? 0.58 : 1, night ? 0.16 : wet ? 0.63 : 1); U.sat.value = night ? 0.7 : wet ? 0.15 : 1;
+    scene.fog.color.set(night ? 0x0a0d16 : wet ? 0x8b9098 : photoSky ? 0x9aa3bb : HAZE); if (night || wet || photoSky) scene.fog.color.convertSRGBToLinear();
+    scene.fog.near = wet ? 40 : 140; scene.fog.far = wet ? 520 : night ? 700 : 1050;
+    sun.color.set(night ? 0x93a8ff : wet ? 0xdfe6f0 : photoSky ? 0xffc58f : 0xffd6a0); sun.intensity = night ? 0.3 : wet ? 0.7 : photoSky ? 1.5 : 1.35;
+    hemi.intensity = night ? 0.2 : wet ? 0.6 : scene.environment ? 0.22 : 0.5;
+    headlight.intensity = night ? 2.6 : wet ? 0.8 : 0;
+    rain.visible = wet;
+    if (roadMat) { roadMat.roughness = wet ? 0.28 : 0.88; roadMat.color.setScalar(wet ? 0.6 : 1); }
+    for (const m of unlit) { const k = night ? 0.16 : wet ? 0.6 : 1; if (m.userData.base !== undefined) m.color.setHex(m.userData.base).multiplyScalar(k); else m.color.setScalar(k); }
+  }
   function buildWorld() {
   if (world) { scene.remove(world); world.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  world = new THREE.Group(); scene.add(world); worldId = T.id;
+  world = new THREE.Group(); scene.add(world); worldId = T.id; unlit.length = 0;
   const clear = [];                                               // places the trees must leave alone
   let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
   for (let i = 0; i < T.n; i++) { minX = Math.min(minX, T.x[i]); maxX = Math.max(maxX, T.x[i]); minZ = Math.min(minZ, T.z[i]); maxZ = Math.max(maxZ, T.z[i]); }
@@ -938,7 +977,7 @@ const Sim = (() => {
   const flat = (map, f) => new THREE.MeshStandardMaterial({ map, roughness: 0.88, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f });
   const tVerge = tGrass.clone(); tVerge.repeat.set(9, 1); tVerge.needsUpdate = true;
   ribbon(-T.wall, T.wall, 0, 0, 3.5, flat(tVerge, 0));               // mown grass between the barriers
-  ribbon(-T.halfW, T.halfW, 0.04, 0.04, 14, flat(tAsphalt, -2));
+  roadMat = flat(tAsphalt, -2); ribbon(-T.halfW, T.halfW, 0.04, 0.04, 14, roadMat);
   const corner = j => { for (let o = -6; o <= 6; o++) if (Math.abs(T.k[(j + o + T.n) % T.n]) > 0.0075) return true; return false; };
   const kerbMat = flat(tKerb, -4);
   ribbon(-T.halfW - T.kerbW, -T.halfW, 0.07, 0.07, 4, kerbMat, corner);
@@ -1112,7 +1151,8 @@ const Sim = (() => {
       [photos.treeA, photos.treeB].forEach((t, which) => {
         t.encoding = THREE.sRGBEncoding; t.needsUpdate = true;
         const mine = spots.filter((q, i) => i % 2 === which);
-        const m = new THREE.InstancedMesh(cross, new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.45, side: THREE.DoubleSide }), mine.length);
+        const tm = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.45, side: THREE.DoubleSide }); unlit.push(tm);
+        const m = new THREE.InstancedMesh(cross, tm, mine.length);
         m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.45 });
         mine.forEach((q, i) => {
           const h = rnd(9, 17);
@@ -1147,13 +1187,14 @@ const Sim = (() => {
     trunks.castShadow = leaves.castShadow = crowns.castShadow = true; world.add(trunks, leaves, crowns);
     }
     // hazy hills on the horizon
-    const hillM = [0x8f86a8, 0xa08fa6, 0x7d7aa3].map(c => new THREE.MeshBasicMaterial({ color: c, fog: false }));
+    const hillM = [0x8f86a8, 0xa08fa6, 0x7d7aa3].map(c => { const hm = new THREE.MeshBasicMaterial({ color: c, fog: false }); hm.userData.base = c; unlit.push(hm); return hm; });
     for (let i = 0; i < 46; i++) {
       const a = i / 46 * Math.PI * 2 + rnd(-0.05, 0.05), r = rnd(1350, 1900) + SPAN / 2, h = rnd(160, 460);
       const m = new THREE.Mesh(new THREE.ConeGeometry(h * rnd(1.6, 2.6), h, 5), hillM[i % 3]);
       m.position.set(MID.x + Math.cos(a) * r, h / 2 - 30, MID.z + Math.sin(a) * r); m.rotation.y = rnd(0, 6); world.add(m);
     }
   })();
+    applyWeather();
   }
 
   // ------------------------------------------------------------ cars
@@ -1526,6 +1567,7 @@ const Sim = (() => {
     }
     if (e.repeat) return;
     if (mode === 'title') { if (k !== 'f' && k !== 'm') toGarage(); return; }
+    if (mode === 'replay') { endReplay(); return; }
     if (mode === 'run') { if (k === 'e') Sim.shift(1); if (k === 'q') Sim.shift(-1); }
     if (k === 'backspace' && mode === 'results') toGarage();
     if ((k === 'backspace' || k === 'escape') && mode === 'menu' && page === 'race') { setPage('car'); return; }
@@ -1599,6 +1641,8 @@ const Sim = (() => {
   function syncTrack() {
     if (worldId !== T.id) { buildWorld(); drawMapBase(); for (let i = 0; i < SK; i++) skids.setMatrixAt(i, zeroM); skids.instanceMatrix.needsUpdate = true; }
     best = bests[T.id] || 0; showBest();
+    if (weather !== setup.wx) { weather = setup.wx; applyGfx(); }
+    applyWeather();
   }
   const fmt = t => { if (!t) return '-'; const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(3); };
   function showBest() { $('bestnote').textContent = best ? 'Your best lap on ' + T.name + ' is ' + fmt(best) + '.' : ''; }
@@ -1609,16 +1653,16 @@ const Sim = (() => {
   const LAPS = [3, 5, 8], DIFF = [['Easy', -0.07], ['Normal', 0], ['Hard', 0.03]];
   const CATS = ['All', 'Sports', 'Muscle', 'Hyper', 'Electric', 'Formula'];
   const GRIDS = [['Same', 'same'], ['Class', 'class'], ['Mixed', 'all']];
-  const setup = { cat: 0, car: 0, color: 0, laps: 0, track: 0, diff: 1, grid: 2, gear: 0, assist: 0, gfx: 0, mode: 0 };
+  const setup = { cat: 0, car: 0, color: 0, laps: 0, track: 0, diff: 1, grid: 2, gear: 0, assist: 0, gfx: 0, mode: 0, wx: 0 };
   const inCat = () => Sim.SPECS.map((sp, i) => i).filter(i => !setup.cat || Sim.SPECS[i].cat === CATS[setup.cat]);
   let row = 1;
   function loadSetup(o) {
     if (!o) return;
-    for (const [k, n] of [['cat', 6], ['grid', 3], ['gear', 2], ['assist', 3], ['gfx', 2], ['mode', 3], ['car', Sim.SPECS.length], ['color', PAINTS.length], ['laps', LAPS.length], ['track', Sim.TRACKS.length], ['diff', DIFF.length]])
+    for (const [k, n] of [['cat', 6], ['grid', 3], ['gear', 2], ['assist', 3], ['gfx', 2], ['mode', 3], ['wx', 3], ['car', Sim.SPECS.length], ['color', PAINTS.length], ['laps', LAPS.length], ['track', Sim.TRACKS.length], ['diff', DIFF.length]])
       if (Number.isInteger(o[k]) && o[k] >= 0 && o[k] < n) setup[k] = o[k];
   }
   try { loadSetup(JSON.parse(localStorage.getItem('apexhour-setup') || 'null')); } catch (e) {}
-  const opts = () => ({ solo: setup.mode > 0, grid: GRIDS[setup.grid][1], manual: setup.gear === 1, assist: setup.assist >= 1, autogas: setup.assist === 2, track: setup.track, car: setup.car, color: PAINTS[setup.color], laps: LAPS[setup.laps], skill: DIFF[setup.diff][1] });
+  const opts = () => ({ wet: setup.wx === 2, solo: setup.mode > 0, grid: GRIDS[setup.grid][1], manual: setup.gear === 1, assist: setup.assist >= 1, autogas: setup.assist === 2, track: setup.track, car: setup.car, color: PAINTS[setup.color], laps: LAPS[setup.laps], skill: DIFF[setup.diff][1] });
   const seg = (id, items, key, swatch) => {
     const box = $(id); box.textContent = '';
     items.forEach((label, i) => {
@@ -1631,14 +1675,14 @@ const Sim = (() => {
   const fitCar = () => { const l = inCat(); if (!l.includes(setup.car)) setup.car = l[0]; };
   fitCar();
   seg('catSeg', CATS, 'cat'); seg('paints', PAINT_NAMES, 'color', true); seg('lapsSeg', LAPS.map(String), 'laps'); seg('trackSeg', Sim.TRACKS.map(t => t.name), 'track');
-  seg('gridSeg', GRIDS.map(g => g[0]), 'grid'); seg('gearSeg', ['Auto', 'Manual'], 'gear'); seg('assistSeg', ['Off', 'On', 'On + auto gas'], 'assist'); seg('gfxSeg', ['High', 'Low'], 'gfx'); seg('modeSeg', ['Race', 'Time trial', 'Drift'], 'mode'); seg('diffSeg', DIFF.map(d => d[0]), 'diff');
+  seg('gridSeg', GRIDS.map(g => g[0]), 'grid'); seg('gearSeg', ['Auto', 'Manual'], 'gear'); seg('assistSeg', ['Off', 'On', 'On + auto gas'], 'assist'); seg('gfxSeg', ['High', 'Low'], 'gfx'); seg('modeSeg', ['Race', 'Time trial', 'Drift'], 'mode'); seg('wxSeg', ['Dusk', 'Night', 'Rain'], 'wx'); seg('diffSeg', DIFF.map(d => d[0]), 'diff');
   $('carBars').innerHTML = ['Power', 'Torque', 'Weight', 'Top speed', '0 to 100 km/h', 'Drive'].map(n => '<div><span>' + n + '</span><b></b></div>').join('');
   function paintMenu() {
     const sp = Sim.SPECS[setup.car];
     $('carName').textContent = sp.name; const list = inCat(); $('carCls').textContent = (list.indexOf(setup.car) + 1) + ' of ' + list.length + ' · ' + sp.cls; $('carBlurb').textContent = sp.blurb;
     const sheet = [sp.hp + ' hp', sp.nm + ' Nm', sp.kg + ' kg', sp.top + ' km/h', sp.z100.toFixed(1) + ' s', sp.awd ? 'All wheels' : 'Rear wheels'];
     [...$('carBars').querySelectorAll('b')].forEach((b, i) => { b.textContent = sheet[i]; });
-    for (const [id, key] of [['catSeg', 'cat'], ['paints', 'color'], ['lapsSeg', 'laps'], ['trackSeg', 'track'], ['diffSeg', 'diff'], ['gridSeg', 'grid'], ['gearSeg', 'gear'], ['assistSeg', 'assist'], ['gfxSeg', 'gfx'], ['modeSeg', 'mode']])
+    for (const [id, key] of [['catSeg', 'cat'], ['paints', 'color'], ['lapsSeg', 'laps'], ['trackSeg', 'track'], ['diffSeg', 'diff'], ['gridSeg', 'grid'], ['gearSeg', 'gear'], ['assistSeg', 'assist'], ['gfxSeg', 'gfx'], ['modeSeg', 'mode'], ['wxSeg', 'wx']])
       [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', i === setup[key] ? 'true' : 'false'));
     [...$('opts').children].forEach(o => o.classList.toggle('focus', +o.dataset.row === row));
   }
@@ -1649,11 +1693,11 @@ const Sim = (() => {
   }
   function nudge(d) {
     if (row === 1) { const l = inCat(); setup.car = l[(l.indexOf(setup.car) + d + l.length) % l.length]; applySetup(); return; }
-    const key = ['cat', 'car', 'color', 'laps', 'track', 'diff', 'grid', 'gear', 'assist', 'gfx', 'mode'][row], n = [CATS.length, 0, PAINTS.length, LAPS.length, Sim.TRACKS.length, DIFF.length, 3, 2, 3, 2, 3][row];
+    const key = ['cat', 'car', 'color', 'laps', 'track', 'diff', 'grid', 'gear', 'assist', 'gfx', 'mode', 'wx'][row], n = [CATS.length, 0, PAINTS.length, LAPS.length, Sim.TRACKS.length, DIFF.length, 3, 2, 3, 2, 3, 3][row];
     setup[key] = (setup[key] + d + n) % n; if (row === 0) fitCar(); applySetup();
   }
   let page = 'car';
-  const pageRows = () => page === 'car' ? [0, 1, 2] : [10, 3, 4, 5, 6, 7, 8, 9];
+  const pageRows = () => page === 'car' ? [0, 1, 2] : [10, 11, 3, 4, 5, 6, 7, 8, 9];
   function moveRow(d) { const l = pageRows(), i = l.indexOf(row); row = l[((i < 0 ? 0 : i) + d + l.length) % l.length]; paintMenu(); }
   function setPage(p) {
     page = p; row = p === 'car' ? 1 : 4;
@@ -1701,6 +1745,30 @@ const Sim = (() => {
     let dth = a[o + 6] - a[o + 2]; while (dth > Math.PI) dth -= 2 * Math.PI; while (dth < -Math.PI) dth += 2 * Math.PI;
     ghostCar.g.visible = true; ghostCar.g.position.set(lerp(a[o], a[o + 4]), lerp(a[o + 3], a[o + 7]), lerp(a[o + 1], a[o + 5])); ghostCar.g.rotation.set(0, -(a[o + 2] + dth * f), 0);
   }
+  // replay: every car's position is noted 20 times a second during the race and played back through the trackside cameras
+  let tape = [], tapeT = 0, playT = 0;
+  function tapeStep(dt) {
+    if (mode !== 'run' || R.phase === 'countdown' || R.phase === 'grid') return;
+    tapeT -= dt; if (tapeT > 0 || tape.length > 14400) return;
+    tapeT += 0.05; const f = []; for (const c of R.cars) f.push(c.x, c.z, c.th, c.y); tape.push(f);
+  }
+  function startReplay() { if (tape.length < 40) return; mode = 'replay'; playT = 0; show(null); ui.hud.hidden = true; $('touch').hidden = true; $('replayTag').hidden = false; }
+  function endReplay() { if (mode !== 'replay') return; mode = 'results'; $('replayTag').hidden = true; show('results'); ui.hud.hidden = true; }
+  function replayStep(dt) {
+    playT += dt; const at = playT / 0.05, i = Math.floor(at), f = at - i;
+    if (i + 1 >= tape.length) return endReplay();
+    const A = tape[i], B = tape[i + 1];
+    R.cars.forEach((c, k) => {
+      const o = k * 4; if (A[o] === undefined) return;
+      let dth = B[o + 2] - A[o + 2]; while (dth > Math.PI) dth -= 2 * Math.PI; while (dth < -Math.PI) dth += 2 * Math.PI;
+      const nx = A[o] + (B[o] - A[o]) * f, nz = A[o + 1] + (B[o + 1] - A[o + 1]) * f;
+      c.vl = c.speed = Math.hypot(B[o] - A[o], B[o + 1] - A[o + 1]) / 0.05; c.x = nx; c.z = nz; c.th = A[o + 2] + dth * f; c.y = A[o + 3] + (B[o + 3] - A[o + 3]) * f;
+      c.vx = c.vz = c.om = 0; c.grade = 0; c.gy = 0; c.steer = 0; c.delta = 0; c.slipR = 0; c.hand = false; c.spin = 0;
+      let bi = c.idx, bd = 1e18; for (let q = -30; q <= 60; q++) { const j = ((c.idx + q) % T.n + T.n) % T.n, d = (nx - T.x[j]) ** 2 + (nz - T.z[j]) ** 2; if (d < bd) { bd = d; bi = j; } } c.idx = bi;      // keep its place on the track for the cameras
+    });
+  }
+  $('replayBtn').addEventListener('click', startReplay);
+  $('replayTag').parentNode.addEventListener('pointerdown', () => { if (mode === 'replay' && playT > 0.5) endReplay(); });
   let champ = null, raceMode = 0, drifts = {};
   try { drifts = JSON.parse(localStorage.getItem('apexhour-drift') || '{}') || {}; } catch (e) {}
   const POINTS = [10, 8, 6, 4, 2, 1];
@@ -1710,7 +1778,7 @@ const Sim = (() => {
   }
   function startRace() {
     const o = opts(); if (champ) { o.track = champ.round; o.solo = false; }
-    raceMode = champ ? 0 : setup.mode;                // a championship visits every track in turn
+    raceMode = champ ? 0 : setup.mode; tape = []; tapeT = 0;                // a championship visits every track in turn
     wakeAudio(); Sim.reset(o); syncTrack(); rebuildCars(); Sim.start(); $('lapTotal').textContent = R.laps; ghostReset();
     mode = 'run'; resultsAt = 0; lastCount = -9; finalCalled = false; camTh = null;
     $('call').textContent = ''; $('last').textContent = '-'; $('last').className = '';
@@ -1804,7 +1872,8 @@ const Sim = (() => {
     $('bestlap').textContent = fmt(best);
     $('driftTotal').textContent = p.driftPts.toLocaleString('en-US');
     const rushEl = $('rush'); rushEl.style.opacity = mode === 'run' && !lookBack ? (clamp((kmh - 170) / 190, 0, 1) * 0.5).toFixed(2) : '0'; rushEl.style.transform = 'rotate(' + ((performance.now() / 40) % 3.1).toFixed(2) + 'deg)';
-    const tag = $('tag'); tag.textContent = p.helped > 0 ? 'Braking for you' : p.manual && p.limiter ? 'Shift up' : p.tow > 0.35 ? 'Slipstream' : ''; tag.style.color = p.manual && p.limiter && !(p.helped > 0) ? 'var(--kerb)' : '';
+    $('wearLine').innerHTML = 'Tyres <b>' + Math.round((1 - p.wear) * 100) + '%</b> · Damage <b>' + Math.round(p.dmg * 100) + '%</b>' + ((p.wear > 0.3 || p.dmg > 0.25) && p.pit <= 0 ? ' · cross the line under 80 km/h to pit' : '');
+    const tag = $('tag'); tag.textContent = p.pit > 0 ? 'Pit stop ' + Math.ceil(p.pit) + 's' : p.helped > 0 ? 'Braking for you' : p.manual && p.limiter ? 'Shift up' : p.tow > 0.35 ? 'Slipstream' : ''; tag.style.color = p.manual && p.limiter && !(p.helped > 0) ? 'var(--kerb)' : '';
     const dr = $('drift');
     if (p.combo > 15) { dr.className = 'on live'; $('driftLabel').textContent = 'Drift  ' + Math.round(p.slipR * 57.3) + '\u00b0'; $('driftPts').textContent = Math.round(p.combo).toLocaleString('en-US'); }
     else if (p.lost > 0) { dr.className = 'on lost'; $('driftLabel').textContent = 'Drift'; $('driftPts').textContent = 'Lost it'; }
@@ -1856,6 +1925,7 @@ const Sim = (() => {
       m.tail.color.setHex(c.brake > 0.05 ? 0xff2412 : 0x5a0d08);
       // smoke and rubber
       if (mode !== 'run' || R.phase === 'countdown') return;
+      if (weather === 2 && c.speed > 14 && c.surface !== 'grass' && Math.random() < 0.35) puff(c.rx - Math.cos(c.rth) * 2.2 + rnd(-0.7, 0.7), c.rz - Math.sin(c.rth) * 2.2 + rnd(-0.7, 0.7), false, c.ry);
       const sliding = (c.slipR > 0.17 && c.speed > 7) || (c.hand && c.speed > 5) || (c.spin && c.speed < 22 && c.speed > 0.5);
       c._acc = (c._acc || 0) + c.speed * dt;
       if (c._acc > (c.drift > 0.5 ? 0.45 : 0.9) && (sliding || (c.surface === 'grass' && c.speed > 8))) {
@@ -1896,9 +1966,9 @@ const Sim = (() => {
   })(); const titleCam = new THREE.Vector3();
   function updateCamera(dt, t) {
     const c = R.player;
-    if (mode === 'title') {
+    if (mode === 'title' || mode === 'replay') {
       // trackside cameras: each one is set down ahead of a car and follows it past
-      const shot = Math.floor(t / 7), car = R.cars[(shot * 2) % R.cars.length];
+      const shot = Math.floor(t / 7), car = mode === 'replay' ? R.player : R.cars[(shot * 2) % R.cars.length];
       if (shot !== titleShot) {
         titleShot = shot;
         const j = (car.idx + Math.round(150 / T.ds)) % T.n, off = (shot % 2 ? 1 : -1) * (T.halfW + 3.5);
@@ -2004,6 +2074,8 @@ const Sim = (() => {
   function frame(now) {
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
     const inp = readInput();
+    if (mode === 'replay') replayStep(dt);
+    if (mode === 'run') tapeStep(dt);
     if (mode === 'title') { acc += dt; while (acc >= STEP) { Sim.update(STEP, { steer: 0, throttle: 0, brake: 0 }); acc -= STEP; } }
     if (mode === 'run' || mode === 'results') {
       acc += dt;
@@ -2028,6 +2100,18 @@ const Sim = (() => {
     const c = focus || R.player;
     sky.position.copy(camera.position);
     sun.position.set(c.x + SUN.x * 150, c.y + SUN.y * 150, c.z + SUN.z * 150); sun.target.position.set(c.x, c.y, c.z);
+    if (headlight.intensity > 0) {
+      const hx = Math.cos(c.rth), hz = Math.sin(c.rth);
+      headlight.position.set(c.rx + hx * 1.6, c.ry + 0.9, c.rz + hz * 1.6); headlight.target.position.set(c.rx + hx * 40, c.ry - 1, c.rz + hz * 40);
+    }
+    if (rain.visible) {
+      const a = rainG.attributes.position.array, fall = dt * 38, sp = (focus || R.player).speed, cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+      for (let i = 0; i < RAIN_N; i++) {
+        const q = drops[i]; q[1] -= fall; if (q[1] < -2) { q[1] = 14 + Math.random() * 3; q[0] = rnd(-22, 22); q[2] = rnd(-22, 22); }
+        const o = i * 6; a[o] = cx + q[0]; a[o + 1] = cy + q[1]; a[o + 2] = cz + q[2]; a[o + 3] = a[o] - 0.05; a[o + 4] = a[o + 1] + 0.7 + sp * 0.004; a[o + 5] = a[o + 2];
+      }
+      rainG.attributes.position.needsUpdate = true;
+    }
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
