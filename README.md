@@ -39,7 +39,8 @@ Car models are the work of their authors on Sketchfab and are used under Creativ
 |---|---|---|
 | 2021 BMW M3 (G80) | twr422 | CC BY 4.0 |
 | 2021 Toyota GR Supra A91-CF Edition | Ddiaz Design | CC BY-NC-SA 4.0 |
-| Porsche 911 RAUH-Welt | autoNgraphic | CC BY 4.0 |
+| 2023 Porsche 911 GT3 RS | Res1n | CC BY 4.0 |
+| Formula F226 | CarlosCG31 | CC BY 4.0 |
 | 2026 Ford Shelby Super Snake Tekken 8 | Ddiaz Design | CC BY-NC-SA 4.0 |
 | Koenigsegg Jesko Attack | amogusstrikesback2 | CC BY 4.0 |
 | 2026 Tushek Aeon R Concept | Ddiaz Design | CC BY-NC-SA 4.0 |
