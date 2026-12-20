@@ -51,6 +51,11 @@ Car models are the work of their authors on Sketchfab and are used under Creativ
 | Lamborghini Aventador Roadster | vecarz | CC BY-NC 4.0 |
 | F1 Ferrari SF26 | vecarz | CC BY-NC-SA 4.0 |
 | 2026 Audi R26 | Dave Love | CC BY 4.0 |
+| 2026 Aston Martin AMR26 | Dave Love | CC BY 4.0 |
+| Aston Martin formula 1 car | annabellecomstock | CC BY 4.0 |
+| 2020 Aston Martin Vantage GTE | Ddiaz Design | CC BY-NC-SA 4.0 |
+| 1997 McLaren F1 GT | Ddiaz Design | CC BY-NC-SA 4.0 |
+| Race driver | BELAZ | CC BY 4.0 |
 
 Sky, ground and tree assets are from Poly Haven (CC0). The 3D engine is three.js (MIT).
 
