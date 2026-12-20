@@ -93,6 +93,7 @@ tr.me td { color: var(--signal); font-weight: 600; }
 .pset { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 8px; }
 .opts .opt[data-row="0"], .opts .opt[data-row="1"] { flex-basis: 100%; }
 .opts .seg.small { flex-wrap: nowrap; }
+.opts #trackSeg { flex-wrap: wrap; max-width: 300px; }
 #boot { position: fixed; inset: 0; z-index: 50; background: #0b0c0f; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 16px; padding: 0 6vw 14vh; transition: opacity .6s; }
 #boot.gone { opacity: 0; pointer-events: none; }
 #boot h1 { font-size: clamp(54px, 10vw, 150px); }
@@ -165,7 +166,7 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
 <div class="hud" id="hud" hidden>
   <div class="corner tl">
     <div class="row">
-      <div><div class="label">Position</div><div class="big"><span id="pos">6</span><small> / 6</small></div></div>
+      <div><div class="label">Position</div><div class="big"><span id="pos">6</span><small> / <span id="posTotal">6</span></small></div></div>
       <div><div class="label">Lap</div><div class="big"><span id="lap">1</span><small> / <span id="lapTotal">3</span></small></div></div>
     </div>
   </div>
@@ -218,6 +219,7 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
       <div class="bars" id="carBars"></div>
     </div>
     <div class="opt" data-row="2"><div class="label">Paint</div><div class="seg" id="paints"></div></div>
+    <div class="opt" data-row="10"><div class="label">Mode</div><div class="seg small" id="modeSeg"></div></div>
     <div class="opt" data-row="3"><div class="label">Laps</div><div class="seg" id="lapsSeg"></div></div>
     <div class="opt" data-row="4"><div class="label">Track</div><div class="seg small" id="trackSeg"></div></div>
     <div class="opt" data-row="5"><div class="label">Rivals</div><div class="seg small" id="diffSeg"></div></div>
@@ -305,6 +307,10 @@ const Sim = (() => {
     { id: 'carousel', name: 'Carousel', start: [90, 0], hill: 0.45, bank: 0.24, bankK: 0.011, halfW: 6.5, wall: 16,
       cp: [[-200,0],[0,0],[200,0],[380,0],[470,25],[530,90],[540,170],[520,260],[450,320],[350,330],[270,290],[200,300],[130,340],[100,410],[130,480],[200,510],[270,480],
            [350,450],[430,470],[480,540],[440,610],[350,630],[200,620],[50,600],[-100,560],[-220,480],[-280,380],[-300,270],[-310,150],[-290,60]] },
+    { id: 'harbour', name: 'Harbour', start: [60, 0], hill: 0.12, bank: 0.05, bankK: 0.02, halfW: 6, wall: 13,
+      cp: [[-200,0],[0,0],[200,0],[300,0],[360,40],[360,140],[300,190],[180,190],[130,240],[130,340],[70,390],[-60,390],[-120,340],[-120,240],[-180,190],[-300,190],[-350,130],[-350,60],[-290,0]] },
+    { id: 'mountain', name: 'Mountain', start: [-50, 0], hill: 2.1, bank: 0.16, bankK: 0.012, halfW: 6.5, wall: 16,
+      cp: [[-300,0],[-100,0],[150,0],[350,20],[500,90],[600,220],[620,380],[540,500],[400,540],[300,470],[250,350],[150,300],[30,340],[-40,450],[-20,580],[-120,680],[-280,680],[-380,580],[-360,440],[-430,320],[-540,240],[-560,110],[-470,20]] },
     // a banked oval with two 1.8 km straights, for finding out what a car will really do
     { id: 'speedway', name: 'Speedway', start: [0, 0], hill: 0, bank: 0.36, bankK: 0.0035, halfW: 9, wall: 19,
       dense: () => {
@@ -626,13 +632,13 @@ const Sim = (() => {
     if (!pool.length) pool = mine.heavy ? light : [mine];
     const from = SPECS.indexOf(mine);
     R.laps = o.laps || 3;
-    R.cars = RIVALS.map((r, i) => {
+    R.cars = (o.solo ? [] : RIVALS).map((r, i) => {
       const skill = r[2] + (o.skill || 0);
       const c = makeCar(r[0], r[1], i, { skill, lane: i % 2 ? 2.2 : -2.2 }, pool[(from + i * (pool.length % 2 ? 2 : 1)) % pool.length]);
       c.powerK = 0.9 + skill * 0.08;
       return c;
     });
-    R.player = makeCar('You', o.color || '#e8412c', 5, null, mine);
+    R.player = makeCar('You', o.color || '#e8412c', o.solo ? 0 : 5, null, mine);
     R.player.manual = !!o.manual; R.assist = !!o.assist; R.autogas = !!o.autogas; R.player.aids = !!o.assist;
     R.cars.push(R.player);
     R.phase = 'grid'; R.t = -3.6;
@@ -1301,9 +1307,21 @@ const Sim = (() => {
     return { root, paint, spun };
   }
   const spinV = new THREE.Vector3(), steerQ = new THREE.Quaternion();
+  // a driver for each car: helmet, visor and shoulders, sat where the seat is (forward, up, left of the car's centre)
+  const SEATS = { m3: [-0.15, 1.1, 0.38], zupra: [-0.45, 0.98, 0.36], rwb: [-0.1, 1.0, 0.36], snake: [-0.35, 1.08, 0.38], jesco: [0.25, 0.9, 0.33], eonr: [0.25, 0.88, 0.33], evia: [0.3, 0.86, 0.3],
+                  terzo: [0.3, 0.86, 0.32], tachion: [0.5, 0.82, 0], eone: [0.25, 0.88, 0.33], sp3: [0.1, 0.9, 0.35], avent: [0.15, 0.92, 0.38] };
+  const helmetG = new THREE.SphereGeometry(0.135, 14, 10), visorG = new THREE.BoxGeometry(0.1, 0.075, 0.2), torsoG = new THREE.BoxGeometry(0.26, 0.42, 0.42);
+  const suitM = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.8 }), visorM = new THREE.MeshStandardMaterial({ color: 0x0c0d10, roughness: 0.15, metalness: 0.4 });
+  function makeDriver(color, seat) {
+    const g = new THREE.Group(), lid = new THREE.MeshStandardMaterial({ color, roughness: 0.3 }); lid.color.convertSRGBToLinear();
+    const h = new THREE.Mesh(helmetG, lid), v = new THREE.Mesh(visorG, visorM), t = new THREE.Mesh(torsoG, suitM);
+    v.position.set(0.09, 0.01, 0); t.position.set(-0.03, -0.36, 0); g.add(h, v, t); g.position.set(seat[0], seat[1], seat[2]);
+    return g;
+  }
   function buildCustom(color, id) {
     const src = custom[id], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     const inst = src.root.clone(true); body.add(inst);
+    if (SEATS[id]) body.add(makeDriver(color, SEATS[id]));
     const col = new THREE.Color(color).convertSRGBToLinear(), done = new Map(), spin = [], steer = [];
     inst.traverse(o => {
       if (o.userData.spinAxis) spin.push(o);
@@ -1591,16 +1609,16 @@ const Sim = (() => {
   const LAPS = [3, 5, 8], DIFF = [['Easy', -0.07], ['Normal', 0], ['Hard', 0.03]];
   const CATS = ['All', 'Sports', 'Muscle', 'Hyper', 'Electric', 'Formula'];
   const GRIDS = [['Same', 'same'], ['Class', 'class'], ['Mixed', 'all']];
-  const setup = { cat: 0, car: 0, color: 0, laps: 0, track: 0, diff: 1, grid: 2, gear: 0, assist: 0, gfx: 0 };
+  const setup = { cat: 0, car: 0, color: 0, laps: 0, track: 0, diff: 1, grid: 2, gear: 0, assist: 0, gfx: 0, mode: 0 };
   const inCat = () => Sim.SPECS.map((sp, i) => i).filter(i => !setup.cat || Sim.SPECS[i].cat === CATS[setup.cat]);
   let row = 1;
   function loadSetup(o) {
     if (!o) return;
-    for (const [k, n] of [['cat', 6], ['grid', 3], ['gear', 2], ['assist', 3], ['gfx', 2], ['car', Sim.SPECS.length], ['color', PAINTS.length], ['laps', LAPS.length], ['track', Sim.TRACKS.length], ['diff', DIFF.length]])
+    for (const [k, n] of [['cat', 6], ['grid', 3], ['gear', 2], ['assist', 3], ['gfx', 2], ['mode', 3], ['car', Sim.SPECS.length], ['color', PAINTS.length], ['laps', LAPS.length], ['track', Sim.TRACKS.length], ['diff', DIFF.length]])
       if (Number.isInteger(o[k]) && o[k] >= 0 && o[k] < n) setup[k] = o[k];
   }
   try { loadSetup(JSON.parse(localStorage.getItem('apexhour-setup') || 'null')); } catch (e) {}
-  const opts = () => ({ grid: GRIDS[setup.grid][1], manual: setup.gear === 1, assist: setup.assist >= 1, autogas: setup.assist === 2, track: setup.track, car: setup.car, color: PAINTS[setup.color], laps: LAPS[setup.laps], skill: DIFF[setup.diff][1] });
+  const opts = () => ({ solo: setup.mode > 0, grid: GRIDS[setup.grid][1], manual: setup.gear === 1, assist: setup.assist >= 1, autogas: setup.assist === 2, track: setup.track, car: setup.car, color: PAINTS[setup.color], laps: LAPS[setup.laps], skill: DIFF[setup.diff][1] });
   const seg = (id, items, key, swatch) => {
     const box = $(id); box.textContent = '';
     items.forEach((label, i) => {
@@ -1613,16 +1631,16 @@ const Sim = (() => {
   const fitCar = () => { const l = inCat(); if (!l.includes(setup.car)) setup.car = l[0]; };
   fitCar();
   seg('catSeg', CATS, 'cat'); seg('paints', PAINT_NAMES, 'color', true); seg('lapsSeg', LAPS.map(String), 'laps'); seg('trackSeg', Sim.TRACKS.map(t => t.name), 'track');
-  seg('gridSeg', GRIDS.map(g => g[0]), 'grid'); seg('gearSeg', ['Auto', 'Manual'], 'gear'); seg('assistSeg', ['Off', 'On', 'On + auto gas'], 'assist'); seg('gfxSeg', ['High', 'Low'], 'gfx'); seg('diffSeg', DIFF.map(d => d[0]), 'diff');
+  seg('gridSeg', GRIDS.map(g => g[0]), 'grid'); seg('gearSeg', ['Auto', 'Manual'], 'gear'); seg('assistSeg', ['Off', 'On', 'On + auto gas'], 'assist'); seg('gfxSeg', ['High', 'Low'], 'gfx'); seg('modeSeg', ['Race', 'Time trial', 'Drift'], 'mode'); seg('diffSeg', DIFF.map(d => d[0]), 'diff');
   $('carBars').innerHTML = ['Power', 'Torque', 'Weight', 'Top speed', '0 to 100 km/h', 'Drive'].map(n => '<div><span>' + n + '</span><b></b></div>').join('');
   function paintMenu() {
     const sp = Sim.SPECS[setup.car];
     $('carName').textContent = sp.name; const list = inCat(); $('carCls').textContent = (list.indexOf(setup.car) + 1) + ' of ' + list.length + ' · ' + sp.cls; $('carBlurb').textContent = sp.blurb;
     const sheet = [sp.hp + ' hp', sp.nm + ' Nm', sp.kg + ' kg', sp.top + ' km/h', sp.z100.toFixed(1) + ' s', sp.awd ? 'All wheels' : 'Rear wheels'];
     [...$('carBars').querySelectorAll('b')].forEach((b, i) => { b.textContent = sheet[i]; });
-    for (const [id, key] of [['catSeg', 'cat'], ['paints', 'color'], ['lapsSeg', 'laps'], ['trackSeg', 'track'], ['diffSeg', 'diff'], ['gridSeg', 'grid'], ['gearSeg', 'gear'], ['assistSeg', 'assist'], ['gfxSeg', 'gfx']])
+    for (const [id, key] of [['catSeg', 'cat'], ['paints', 'color'], ['lapsSeg', 'laps'], ['trackSeg', 'track'], ['diffSeg', 'diff'], ['gridSeg', 'grid'], ['gearSeg', 'gear'], ['assistSeg', 'assist'], ['gfxSeg', 'gfx'], ['modeSeg', 'mode']])
       [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', i === setup[key] ? 'true' : 'false'));
-    [...$('opts').children].forEach((o, i) => o.classList.toggle('focus', i === row));
+    [...$('opts').children].forEach(o => o.classList.toggle('focus', +o.dataset.row === row));
   }
   function applySetup() {
     try { localStorage.setItem('apexhour-setup', JSON.stringify(setup)); } catch (e) {}
@@ -1631,11 +1649,11 @@ const Sim = (() => {
   }
   function nudge(d) {
     if (row === 1) { const l = inCat(); setup.car = l[(l.indexOf(setup.car) + d + l.length) % l.length]; applySetup(); return; }
-    const key = ['cat', 'car', 'color', 'laps', 'track', 'diff', 'grid', 'gear', 'assist', 'gfx'][row], n = [CATS.length, 0, PAINTS.length, LAPS.length, Sim.TRACKS.length, DIFF.length, 3, 2, 3, 2][row];
+    const key = ['cat', 'car', 'color', 'laps', 'track', 'diff', 'grid', 'gear', 'assist', 'gfx', 'mode'][row], n = [CATS.length, 0, PAINTS.length, LAPS.length, Sim.TRACKS.length, DIFF.length, 3, 2, 3, 2, 3][row];
     setup[key] = (setup[key] + d + n) % n; if (row === 0) fitCar(); applySetup();
   }
   let page = 'car';
-  const pageRows = () => page === 'car' ? [0, 1, 2] : [3, 4, 5, 6, 7, 8, 9];
+  const pageRows = () => page === 'car' ? [0, 1, 2] : [10, 3, 4, 5, 6, 7, 8, 9];
   function moveRow(d) { const l = pageRows(), i = l.indexOf(row); row = l[((i < 0 ? 0 : i) + d + l.length) % l.length]; paintMenu(); }
   function setPage(p) {
     page = p; row = p === 'car' ? 1 : 4;
@@ -1650,7 +1668,7 @@ const Sim = (() => {
   // the opening screen: the field races round on its own while the title is up
   function startTitle() {
     mode = 'title';
-    Sim.reset(Object.assign(opts(), { laps: 99, grid: 'same', manual: false, assist: false, autogas: false })); syncTrack(); rebuildCars(); Sim.start(); R.t = -0.02;
+    Sim.reset(Object.assign(opts(), { laps: 99, grid: 'same', manual: false, assist: false, autogas: false, solo: false })); syncTrack(); rebuildCars(); Sim.start(); R.t = -0.02;
     R.player.auto = true; R.player.ai = { skill: 0.93, lane: 0 };
     $('titleWhere').textContent = T.name + ' · ' + (T.len / 1000).toFixed(1) + ' km';
     show('title');
@@ -1683,14 +1701,16 @@ const Sim = (() => {
     let dth = a[o + 6] - a[o + 2]; while (dth > Math.PI) dth -= 2 * Math.PI; while (dth < -Math.PI) dth += 2 * Math.PI;
     ghostCar.g.visible = true; ghostCar.g.position.set(lerp(a[o], a[o + 4]), lerp(a[o + 3], a[o + 7]), lerp(a[o + 1], a[o + 5])); ghostCar.g.rotation.set(0, -(a[o + 2] + dth * f), 0);
   }
-  let champ = null;
+  let champ = null, raceMode = 0, drifts = {};
+  try { drifts = JSON.parse(localStorage.getItem('apexhour-drift') || '{}') || {}; } catch (e) {}
   const POINTS = [10, 8, 6, 4, 2, 1];
   function nextOrAgain() {
     if (!champ) return startRace();
     if (champ.round < Sim.TRACKS.length - 1) { champ.round++; startRace(); } else toGarage();
   }
   function startRace() {
-    const o = opts(); if (champ) o.track = champ.round;                // a championship visits every track in turn
+    const o = opts(); if (champ) { o.track = champ.round; o.solo = false; }
+    raceMode = champ ? 0 : setup.mode;                // a championship visits every track in turn
     wakeAudio(); Sim.reset(o); syncTrack(); rebuildCars(); Sim.start(); $('lapTotal').textContent = R.laps; ghostReset();
     mode = 'run'; resultsAt = 0; lastCount = -9; finalCalled = false; camTh = null;
     $('call').textContent = ''; $('last').textContent = '-'; $('last').className = '';
@@ -1734,6 +1754,12 @@ const Sim = (() => {
     const ord = Sim.order(), me = ord.indexOf(R.player) + 1;
     $('resTitle').textContent = me === 1 ? 'You won' : 'Finished P' + me;
     const note = $('champNote'); note.hidden = !champ; $('again').textContent = 'Race again';
+    if (raceMode === 1) { $('resTitle').textContent = 'Time trial: ' + fmt(R.player.best); note.hidden = false; note.textContent = 'Your best ever on ' + T.name + ' is ' + fmt(best) + '.'; $('again').textContent = 'Go again'; }
+    if (raceMode === 2) {
+      const pts = R.player.driftPts + Math.round(R.player.combo);
+      if (pts > (drifts[T.id] || 0)) { drifts[T.id] = pts; try { localStorage.setItem('apexhour-drift', JSON.stringify(drifts)); } catch (e) {} }
+      $('resTitle').textContent = 'Drift score: ' + pts.toLocaleString('en-US'); note.hidden = false; note.textContent = 'Your best drift score on ' + T.name + ' is ' + drifts[T.id].toLocaleString('en-US') + '.'; $('again').textContent = 'Go again';
+    }
     if (champ) {
       if (champ.scored < champ.round) { champ.scored = champ.round; ord.forEach((c, i) => { champ.pts[c.name] = (champ.pts[c.name] || 0) + POINTS[i]; }); }
       const table = Object.keys(champ.pts).sort((a, b) => champ.pts[b] - champ.pts[a]), last = champ.round === Sim.TRACKS.length - 1;
@@ -1771,7 +1797,7 @@ const Sim = (() => {
     const bar = $('rpm'); bar.style.width = (rv * 100).toFixed(0) + '%'; bar.className = rv > 0.9 ? 'red' : '';
     hudTick += dt; if (hudTick < 0.05) return; hudTick = 0;
     const ord = Sim.order();
-    $('pos').textContent = ord.indexOf(p) + 1;
+    $('pos').textContent = ord.indexOf(p) + 1; $('posTotal').textContent = ord.length;
     $('lap').textContent = clamp(p.lapsDone + 1, 1, R.laps);
     $('cur').textContent = R.phase === 'race' ? fmt(Math.max(0.001, R.t - p.lapStart)) : R.phase === 'done' ? fmt(p.finishTime) : '0:00.000';
     $('last').textContent = fmt(p.last);
