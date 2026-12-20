@@ -396,6 +396,7 @@ const Sim = (() => {
            [50,760],[-60,660],[-180,620],[-320,660],[-450,620],[-520,500],[-480,380],[-380,300],[-360,200],[-440,110],[-430,30]] },
   ];
   const T = { halfW: 6.5, kerbW: 1.2, wall: 16, index: -1 };
+  const PIT = { s0: -125, s1: 145, b0: 25, b1: 100, limit: 22.2 };     // metres from the start line: lane start and end, the boxes, and the 80 km/h limit
   function setTrack(ti) {
     const def = TRACKS[ti] || TRACKS[0], CP = def.cp || [], SCALE = 1;
     T.index = TRACKS.indexOf(def); T.id = def.id; T.name = def.name; T.halfW = def.halfW; T.wall = def.wall;
@@ -620,7 +621,10 @@ const Sim = (() => {
     c.kHere = Math.abs(T.k[bi]); c.camHere = T.cam[bi];
     c.prog = c.dist + (dx * T.tx[bi] + dz * T.tz[bi]) / T.ds;
     const a = Math.abs(c.off);
-    c.surface = a < T.halfW ? 'track' : a < T.halfW + T.kerbW ? 'kerb' : 'grass';
+    // the pit lane: a paved lane beside the start straight, between the track edge and the wall
+    let ps = bi * T.ds; if (ps > T.len / 2) ps -= T.len;
+    c.pitS = ps; c.inPit = c.off > T.halfW && ps > PIT.s0 && ps < PIT.s1; c.inLane = c.inPit && c.off > T.halfW + T.kerbW + 1 && ps > PIT.s0 + 45 && ps < PIT.s1 - 35;
+    c.surface = a < T.halfW || c.inPit ? 'track' : a < T.halfW + T.kerbW ? 'kerb' : 'grass';
     c.wrongWay = c.vx * T.tx[bi] + c.vz * T.tz[bi] < -4;
     // barrier
     const lim = T.wall - 1.1;
@@ -742,6 +746,10 @@ const Sim = (() => {
       let u = c.auto ? drive(c, R.cars) : inp;
       // tyres wear with distance and wear faster when they slide
       c.wear = Math.min(1, c.wear + (c.speed / 40000 + Math.max(0, c.slipR - 0.08) * c.speed / 9000) * dt * (c.auto ? 0.6 : 1) * (c.wearK || 1));
+      if (c.inLane && !c.auto) {                                        // pit limiter, and service once stopped in a box
+        if (c.speed > PIT.limit) u = { steer: u.steer, throttle: 0, brake: Math.max(u.brake || 0, c.speed > PIT.limit + 4 ? 0.7 : 0.25), hand: false, rate: u.rate };
+        if (!c.served && c.speed < 0.8 && c.pitS > PIT.b0 && c.pitS < PIT.b1) { c.served = true; c.pit = 2.6 + 2.4 * Math.max(c.wear, c.dmg); }
+      } else if (!c.inPit) c.served = false;
       if (c.pit > 0) {                                                  // pit stop: held still while the crew fits tyres and repairs the car
         u = { steer: 0, throttle: 0, brake: 1 };
         if (c.speed < 1) { c.pit -= dt; if (c.pit <= 0) { c.pit = 0; c.wear = 0; c.dmg = 0; } }
@@ -775,8 +783,6 @@ const Sim = (() => {
       if (done > c.lapsDone) {
         if (c.lapsDone >= 0) { c.last = R.t - c.lapStart; if (!c.best || c.last < c.best) c.best = c.last; }
         c.lapsDone = done; c.lapStart = R.t;
-        // crossing the line slowly (under 80 km/h) with worn tyres or damage calls the car in for a pit stop
-        if (c === R.player && !c.auto && done < R.laps && c.speed < 22.2 && (c.wear > 0.12 || c.dmg > 0.08)) c.pit = 4;
         if (done >= R.laps && !c.finished) {
           c.finished = true; c.finishTime = R.t; c.auto = true;
           if (!c.ai) c.ai = { skill: 0.8, lane: 0 };
@@ -820,7 +826,7 @@ const Sim = (() => {
   }
 
   reset();
-  return { T, R, SPECS, TRACKS, RIVALS, setTrack, shift, reset, start, update, order, resetCar, maxSteer, gearOf, revs };
+  return { T, R, PIT, SPECS, TRACKS, RIVALS, setTrack, shift, reset, start, update, order, resetCar, maxSteer, gearOf, revs };
 })();
 </script>
 
@@ -1098,7 +1104,7 @@ const Sim = (() => {
   line.rotation.x = -Math.PI / 2; line.rotation.z = -T.th[0]; line.position.copy(along(0, 0, 0.13)); world.add(line);
   const steel = new THREE.MeshStandardMaterial({ color: 0x23262c, roughness: 0.5, metalness: 0.6 });
   const gantry = new THREE.Group();
-  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7, 0.5), steel); p.position.set(0, 3.5, s * 9); p.castShadow = true; gantry.add(p); }
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7, 0.5), steel); p.position.set(0, 3.5, s * (T.halfW + T.kerbW + 0.45)); p.castShadow = true; gantry.add(p); }
   const beam = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.3, 18.5), steel); beam.position.y = 7; beam.castShadow = true; gantry.add(beam);
   const banner = new THREE.MeshBasicMaterial({ map: tex(512, 48, (g, w, h) => {
     g.fillStyle = '#101216'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffcf33'; g.font = 'italic 900 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DAVID UKA GRAND PRIX', w / 2, h / 2 + 2);
@@ -1144,6 +1150,30 @@ const Sim = (() => {
   const stand = makeStand(70, 12);
   stand.position.copy(along(standAt, -(T.wall + 5), 0)); stand.rotation.y = -T.th[standAt] + Math.PI; world.add(stand);
 
+  // pit lane: paved from the track edge to the wall, a painted line, numbered boxes and the garages behind the wall
+  (() => {
+    const P = Sim.PIT, at = m => ((Math.round(m / T.ds) % T.n) + T.n) % T.n, inS = (a, b) => j => { let m = j * T.ds; if (m > T.len / 2) m -= T.len; return m >= a && m < b; };
+    const lane0 = T.halfW + T.kerbW + 1, lane1 = T.wall - 0.5;
+    const paved = flat(tAsphalt, -3); paved.color.setScalar(0.82); ribbon(T.halfW - 0.1, lane1, 0.05, 0.05, 14, paved, inS(P.s0, P.s1));
+    const paint = c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
+    const white = paint(0xecebe4), yellow = paint(0xffcf33);
+    ribbon(lane0 - 0.3, lane0 - 0.12, 0.08, 0.08, 4, white, inS(P.s0 + 45, P.s1 - 35));                    // the line between track and lane
+    ribbon(lane0 - 1.0, lane0 - 0.3, 0.085, 0.085, 4, paint(0x3a3e46), inS(P.s0 + 70, P.s1 - 60));          // painted island between track and lane
+    for (const e of [P.s0 + 45, P.s1 - 35]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.4, lane1 - lane0), yellow); m.rotation.x = -Math.PI / 2; m.rotation.z = -T.th[at(e)]; m.position.copy(along(at(e), (lane0 + lane1) / 2, 0.1)); world.add(m); }
+    const n = 6, step = (P.b1 - P.b0) / n, mid = (lane0 + lane1) / 2 + 0.6;
+    for (let k = 0; k <= n; k++) { const j = at(P.b0 + k * step), m = new THREE.Mesh(new THREE.PlaneGeometry(0.16, lane1 - mid + 1.6), k % 1 ? white : white); m.rotation.x = -Math.PI / 2; m.rotation.z = -T.th[j]; m.position.copy(along(j, (mid - 1.6 + lane1) / 2, 0.1)); world.add(m); }
+    ribbon(mid - 1.7, mid - 1.55, 0.08, 0.08, 4, white, inS(P.b0, P.b1));
+    // garages
+    const j0 = at((P.b0 + P.b1) / 2), len = P.b1 - P.b0 + 16, g = new THREE.Group();
+    const wallM = new THREE.MeshStandardMaterial({ color: 0xe9e5da, roughness: 0.7 }), dark = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.5 }), band = new THREE.MeshStandardMaterial({ color: 0xffcf33, roughness: 0.6 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 9), wallM); body.position.y = 3.2; body.castShadow = true; g.add(body);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(len + 1.5, 0.35, 12.5), dark); roof.position.set(0, 6.5, -1.6); g.add(roof);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(len + 0.1, 0.7, 0.12), band); stripe.position.set(0, 5.3, -4.55); g.add(stripe);
+    for (let k = 0; k < n; k++) { const d = new THREE.Mesh(new THREE.BoxGeometry(step - 2.2, 3.6, 0.14), dark); d.position.set(-(P.b1 - P.b0) / 2 + step * (k + 0.5), 1.8, -4.55); g.add(d); }
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.5), new THREE.MeshBasicMaterial({ map: tex(384, 64, (c, w, h) => { c.fillStyle = '#15171b'; c.fillRect(0, 0, w, h); c.fillStyle = '#f6f0e4'; c.font = '900 44px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('PIT LANE  80', w / 2, h / 2 + 3); }) }));
+    sign.position.set(0, 7.6, -4.6); sign.rotation.y = Math.PI; g.add(sign);
+    g.position.copy(along(j0, T.wall + 6.2, 0)); g.rotation.y = -T.th[j0]; world.add(g);
+  })();
   // grid slots, braking boards, pit building
   (() => {
     const white = new THREE.MeshBasicMaterial({ color: 0xecebe4, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
@@ -1456,7 +1486,6 @@ const Sim = (() => {
   function buildCustom(color, id) {
     const src = custom[id], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     const inst = src.root.clone(true); body.add(inst);
-    if (SEATS[id]) body.add(makeDriver(color, SEATS[id]));
     const col = new THREE.Color(color).convertSRGBToLinear(), done = new Map(), spin = [], steer = [];
     inst.traverse(o => {
       if (o.userData.spinAxis) spin.push(o);
@@ -1648,6 +1677,7 @@ const Sim = (() => {
     if (field && pos !== q.pos) { q.hold += dt; if (q.hold > 1.6) { say(pos < q.pos ? (pos === 1 ? 'You lead the race. P 1.' : 'Good move. P ' + pos + '.') : 'Lost a place. P ' + pos + '.'); q.pos = pos; q.hold = 0; } } else q.hold = 0;
     if (!q.tyres && p.wear > 0.32) { q.tyres = true; say('Tyres are going off. Box when you can.'); }
     if (!q.dmg && p.dmg > 0.25) { q.dmg = true; say('We see damage on the car. Pit to repair it.'); }
+    if (p.inLane && !q.lane) { q.lane = true; say('Pit limiter on. Stop in a box.', true); } else if (!p.inPit) q.lane = false;
     if (p.pit > 0 && !q.fin) { q.fin = true; q.tyres = q.dmg = false; say('In the box. Fresh tyres going on.', true); } else if (p.pit <= 0) q.fin = false;
   }
   // Each car's engine: cylinders and rev range set the pitch, the three levels set its character
@@ -2010,7 +2040,7 @@ const Sim = (() => {
       $('again').textContent = last ? 'Finish' : 'Next round: ' + Sim.TRACKS[champ.round + 1].name;
     }
     const lead = ord[0].finishTime, me2 = R.player;
-    $('resDrift').textContent = 'Drift points ' + me2.driftPts.toLocaleString('en-US') + (me2.driftBest ? ', best single drift ' + me2.driftBest.toLocaleString('en-US') : '') + '. Top speed ' + Math.round(me2.vmax * 3.6) + ' km/h.';
+    $('resDrift').textContent = (raceMode === 2 ? 'Drift points ' + me2.driftPts.toLocaleString('en-US') + (me2.driftBest ? ', best single drift ' + me2.driftBest.toLocaleString('en-US') : '') + '. ' : '') + 'Top speed ' + Math.round(me2.vmax * 3.6) + ' km/h.';
     $('resBody').innerHTML = ord.map((c, i) => '<tr class="' + (c === R.player ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>' + c.name + '</td><td>' +
       (c.finished ? (i === 0 ? fmt(c.finishTime) : '+' + (c.finishTime - lead).toFixed(3)) : 'still racing') + '</td><td>' + fmt(c.best) + '</td></tr>').join('');
   }
@@ -2165,12 +2195,13 @@ const Sim = (() => {
     $('cur').textContent = R.phase === 'race' ? fmt(Math.max(0.001, R.t - p.lapStart)) : R.phase === 'done' ? fmt(p.finishTime) : '0:00.000';
     $('last').textContent = fmt(p.last);
     $('bestlap').textContent = fmt(best);
-    $('driftTotal').textContent = p.driftPts.toLocaleString('en-US');
+    $('driftTotal').textContent = p.driftPts.toLocaleString('en-US'); $('driftTotal').parentNode.hidden = raceMode !== 2;
     const rushEl = $('rush'); rushEl.style.opacity = mode === 'run' && !lookBack ? (clamp((kmh - 170) / 190, 0, 1) * 0.5).toFixed(2) : '0'; rushEl.style.transform = 'rotate(' + ((performance.now() / 40) % 3.1).toFixed(2) + 'deg)';
-    $('wearLine').innerHTML = 'Tyres <b>' + Math.round((1 - p.wear) * 100) + '%</b> · Damage <b>' + Math.round(p.dmg * 100) + '%</b>' + ((p.wear > 0.3 || p.dmg > 0.25) && p.pit <= 0 ? ' · cross the line under 80 km/h to pit' : '');
-    const tag = $('tag'); tag.textContent = p.pit > 0 ? 'Pit stop ' + Math.ceil(p.pit) + 's' : p.helped > 0 ? 'Braking for you' : p.manual && p.limiter ? 'Shift up' : p.tow > 0.35 ? 'Slipstream' : ''; tag.style.color = p.manual && p.limiter && !(p.helped > 0) ? 'var(--kerb)' : '';
+    $('wearLine').innerHTML = 'Tyres <b>' + Math.round((1 - p.wear) * 100) + '%</b> · Damage <b>' + Math.round(p.dmg * 100) + '%</b>' + ((p.wear > 0.3 || p.dmg > 0.25) && p.pit <= 0 ? ' · pit lane is beside the start straight' : '');
+    const tag = $('tag'); tag.textContent = p.pit > 0 ? 'Pit stop ' + Math.ceil(p.pit) + 's' : p.inLane ? (p.served ? 'Pit lane · limiter on' : 'Pit lane · stop in a box') : p.helped > 0 ? 'Braking for you' : p.manual && p.limiter ? 'Shift up' : p.tow > 0.35 ? 'Slipstream' : ''; tag.style.color = p.manual && p.limiter && !(p.helped > 0) ? 'var(--kerb)' : '';
     const dr = $('drift');
-    if (p.combo > 15) { dr.className = 'on live'; $('driftLabel').textContent = 'Drift  ' + Math.round(p.slipR * 57.3) + '\u00b0'; $('driftPts').textContent = Math.round(p.combo).toLocaleString('en-US'); }
+    if (raceMode !== 2) dr.className = '';
+    else if (p.combo > 15) { dr.className = 'on live'; $('driftLabel').textContent = 'Drift  ' + Math.round(p.slipR * 57.3) + '\u00b0'; $('driftPts').textContent = Math.round(p.combo).toLocaleString('en-US'); }
     else if (p.lost > 0) { dr.className = 'on lost'; $('driftLabel').textContent = 'Drift'; $('driftPts').textContent = 'Lost it'; }
     else if (p.bankT > 0 && p.banked > 15) { dr.className = 'on bank'; $('driftLabel').textContent = 'Banked'; $('driftPts').textContent = '+' + p.banked.toLocaleString('en-US'); }
     else dr.className = '';
@@ -2294,8 +2325,9 @@ const Sim = (() => {
     if (camTh === null) { camTh = want; camPos.set(c.rx - Math.cos(want) * 8, c.ry + 3, c.rz - Math.sin(want) * 8); camera.position.copy(camPos); }
     camTh += wrapA(want - camTh) * Math.min(1, dt * 5.5);
     if (cam === 2) {
-      camera.position.set(c.rx + Math.cos(c.rth) * 0.35, c.ry + 1.18, c.rz + Math.sin(c.rth) * 0.35);
-      look.set(c.rx + Math.cos(c.rth) * 20, c.ry + 1.0 + c.grade * 20, c.rz + Math.sin(c.rth) * 20);
+      const seat = SEATS[c.style] ? SEATS[c.style][2] : 0, lx = Math.sin(c.rth) * seat, lz = -Math.cos(c.rth) * seat;      // the driver sits on the left
+      camera.position.set(c.rx + Math.cos(c.rth) * 0.35 + lx, c.ry + 1.18, c.rz + Math.sin(c.rth) * 0.35 + lz);
+      look.set(c.rx + Math.cos(c.rth) * 20 + lx, c.ry + 1.0 + c.grade * 20, c.rz + Math.sin(c.rth) * 20 + lz);
     } else {
       const rush = clamp((c.speed - 30) / 70, 0, 1);                 // the camera drops back and down as the speed builds
       const d = (cam === 0 ? 7.6 : 11.5) + rush * 1.6, h = (cam === 0 ? 2.75 : 4.6) - rush * 0.45;
