@@ -68,6 +68,11 @@ button { font: inherit; color: inherit; }
   justify-content: safe center; overflow-y: auto;
   background: linear-gradient(90deg, rgba(16,18,22,.96) 0%, rgba(16,18,22,.9) 70%, rgba(16,18,22,0) 100%); }
 .panel[hidden] { display: none; }
+#board { z-index: 40; background: linear-gradient(90deg, rgb(16,18,22) 0%, rgb(16,18,22) 82%, rgba(16,18,22,0) 100%); }
+#board input { align-self: flex-start; width: min(260px, 100%); background: none; border: 1px solid rgba(246,240,228,.4); color: var(--paper); padding: 8px 10px; font: 700 20px var(--font-display); text-transform: uppercase; }
+#board input:focus { outline: 2px solid var(--signal); outline-offset: 2px; }
+#board .results td { font-size: 17px; }
+#board tr.me td { color: var(--signal); }
 h1 { font-family: var(--font-display); font-weight: 900; font-style: italic; font-size: clamp(40px, 6vw, 60px); line-height: .8; margin: 0; letter-spacing: -.01em; text-transform: uppercase; }
 h1 span { color: var(--signal); }
 h2 { font-family: var(--font-display); font-weight: 900; font-style: italic; font-size: 60px; line-height: .9; margin: 0; text-transform: uppercase; text-wrap: balance; }
@@ -232,7 +237,7 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
     <div class="opt" data-row="9"><div class="label">Graphics</div><div class="seg small" id="gfxSeg"></div></div>
   </div>
   <div class="only-car" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="cta" id="toSetup" type="button">Choose this car</button><span class="note">Drag to look around the car. Scroll to zoom.</span></div>
-  <div class="only-race" style="display:flex;gap:10px;flex-wrap:wrap"><button class="cta" id="start" type="button">Start race</button><button class="cta" id="champBtn" type="button" style="background:var(--paper)">Championship</button><button class="cta" id="toCar" type="button" style="background:none;color:var(--paper);border:1px solid rgba(246,240,228,.4)">Back to garage</button></div>
+  <div class="only-race" style="display:flex;gap:10px;flex-wrap:wrap"><button class="cta" id="start" type="button">Start race</button><button class="cta" id="champBtn" type="button" style="background:var(--paper)">Championship</button><button class="cta" id="toCar" type="button" style="background:none;color:var(--paper);border:1px solid rgba(246,240,228,.4)">Back to garage</button><button class="cta lbOpen" type="button" hidden style="background:none;color:var(--paper);border:1px solid rgba(246,240,228,.4)">World times</button></div>
   <p class="note" id="modelnote" hidden></p>
   <p class="note" id="padnote">No controller seen yet. Connect it, then press any button on it.</p>
   <details>
@@ -281,10 +286,24 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
   <table class="results"><thead><tr><th>Pos</th><th>Driver</th><th>Race time</th><th>Best lap</th></tr></thead><tbody id="resBody"></tbody></table>
   <p class="note" id="champNote" hidden></p>
   <p class="note" id="resDrift"></p>
+  <p class="note ok" id="lbRank" hidden></p>
   <button class="cta" id="again" type="button">Race again</button>
   <button class="cta" id="replayBtn" type="button" style="background:var(--paper)">Watch replay</button>
   <button class="cta" id="garage" type="button" style="background:var(--paper)">Change car</button>
+  <button class="cta lbOpen" type="button" hidden style="background:none;color:var(--paper);border:1px solid rgba(246,240,228,.4)">World times</button>
   <p class="note">Press A on the controller or Enter to race again, B or Backspace for the garage.</p>
+</section>
+
+<section class="panel" id="board" hidden>
+  <h2>World times</h2>
+  <div class="seg small" id="lbTrack"></div>
+  <div class="seg small" id="lbWx"></div>
+  <table class="results"><thead><tr><th>#</th><th>Driver</th><th>Car</th><th>Lap</th></tr></thead><tbody id="lbBody"></tbody></table>
+  <p class="note" id="lbNote"></p>
+  <label class="label" for="lbName">Your name on the board</label>
+  <input id="lbName" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Type a name">
+  <p class="note">Your best lap is sent when a race or time trial ends. Leave the name empty to keep your laps to yourself.</p>
+  <button class="cta" id="lbClose" type="button">Close</button>
 </section>
 
 <section class="panel" id="fail" hidden>
@@ -914,7 +933,8 @@ const Sim = (() => {
   let world = null, lamps = [], worldId = '', roadMat = null, photoSky = false, weather = 0;
   const unlit = [];                                              // things drawn without lighting, dimmed by hand at night
   // conditions: 0 dusk, 1 night, 2 rain
-  const headlight = new THREE.SpotLight(0xfff1d6, 0, 90, 0.5, 0.45, 1.2); scene.add(headlight, headlight.target);
+  const beams = [-1, 1].map(() => { const l = new THREE.SpotLight(0xfff1d6, 0, 120, 0.44, 0.7, 1.1); scene.add(l, l.target); return l; });
+  let lampsOn = 0;                                               // 0 off, otherwise how bright the lamps are
   const RAIN_N = 700, rainG = new THREE.BufferGeometry(); rainG.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(RAIN_N * 6), 3));
   const rain = new THREE.LineSegments(rainG, new THREE.LineBasicMaterial({ color: 0xcfd8e6, transparent: true, opacity: 0.45, fog: false })); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
   const drops = []; for (let i = 0; i < RAIN_N; i++) drops.push([rnd(-22, 22), rnd(0, 16), rnd(-22, 22)]);
@@ -925,7 +945,7 @@ const Sim = (() => {
     scene.fog.near = wet ? 40 : 140; scene.fog.far = wet ? 520 : night ? 700 : 1050;
     sun.color.set(night ? 0x93a8ff : wet ? 0xdfe6f0 : photoSky ? 0xffc58f : 0xffd6a0); sun.intensity = night ? 0.3 : wet ? 0.7 : photoSky ? 1.5 : 1.35;
     hemi.intensity = night ? 0.2 : wet ? 0.6 : scene.environment ? 0.22 : 0.5;
-    headlight.intensity = night ? 2.6 : wet ? 0.8 : 0;
+    lampsOn = night ? 1 : wet ? 0.4 : 0; for (const l of beams) l.intensity = lampsOn * 4.6;
     rain.visible = wet;
     if (roadMat) { roadMat.roughness = wet ? 0.28 : 0.88; roadMat.color.setScalar(wet ? 0.6 : 1); }
     for (const m of unlit) { const k = night ? 0.16 : wet ? 0.6 : 1; if (m.userData.base !== undefined) m.color.setHex(m.userData.base).multiplyScalar(k); else m.color.setScalar(k); }
@@ -1359,6 +1379,27 @@ const Sim = (() => {
     v.position.set(0.09, 0.01, 0); t.position.set(-0.03, -0.36, 0); g.add(h, v, t); g.position.set(seat[0], seat[1], seat[2]);
     return g;
   }
+  // Headlamps and tail lamps: a glow on each lamp and the light they throw on the road. Hidden by day.
+  const glowTex = tex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,0.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+  const poolTex = tex(128, 64, (g, w, h) => {                   // the patch of road the lamps light: narrow at the bumper, wider and fainter further on
+    for (let x = 0; x < w; x++) {
+      const u = x / w, half = h * (0.15 + 0.33 * u), al = Math.min(1, u / 0.04) * Math.pow(1 - u, 1.6), v = g.createLinearGradient(0, h / 2 - half, 0, h / 2 + half);
+      v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(0.35, 'rgba(255,255,255,' + al + ')'); v.addColorStop(0.65, 'rgba(255,255,255,' + al + ')'); v.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = v; g.fillRect(x, 0, 1, h);
+    }
+  });
+  const poolG = new THREE.PlaneGeometry(1, 1); poolG.rotateX(-Math.PI / 2);
+  function addLamps(g, body, id) {
+    g.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(body), sp = Sim.SPECS.find(q => q.id === id) || {}, open = /Formula/.test(sp.cls || '');
+    const z = open ? 0.2 : (b.max.z - b.min.z) * 0.34, y = open ? 0.42 : clamp(b.max.y * 0.5, 0.5, 0.72), rig = new THREE.Group(), tails = [];
+    const glow = (col, x, yy, zz, size) => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); q.position.set(x, yy, zz); q.scale.setScalar(size); rig.add(q); return q; };
+    for (const sd of [-1, 1]) { glow(0xfff0d0, b.max.x + 0.04, y, sd * z, 0.7); tails.push(glow(0xff2a12, b.min.x - 0.04, y + 0.08, sd * z, 0.55)); }
+    const pool = new THREE.Mesh(poolG, new THREE.MeshBasicMaterial({ map: poolTex, color: 0xfff0d0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    pool.scale.set(30, 1, (b.max.z - b.min.z) * 3.4); pool.position.set(b.max.x + 14.9, 0.07, 0); pool.renderOrder = 2; rig.add(pool);
+    rig.visible = false; body.add(rig);
+    return { x: b.max.x, y, z, rig, tails, pool };
+  }
   function buildCustom(color, id) {
     const src = custom[id], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     const inst = src.root.clone(true); body.add(inst);
@@ -1373,7 +1414,7 @@ const Sim = (() => {
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
     scene.add(g);
-    return { g, body, wheels: [], pivots: [], tail: { color: { setHex() {} } }, spin, steer };
+    return { g, body, wheels: [], pivots: [], tail: { color: { setHex() {} } }, spin, steer, lamp: addLamps(g, body, id) };
   }
   // models are fetched one at a time, when their car is first chosen, because some are large
   let modelCfg = null;
@@ -1559,6 +1600,7 @@ const Sim = (() => {
   const keys = {}, prevB = {};
   let pad = null, padSeen = false, mode = 'title', cam = 0;
   window.addEventListener('keydown', e => {
+    if (lbOpen) { if (e.key === 'Escape') lbShut(); return; }
     const k = e.key.toLowerCase(); keys[k] = true; wakeAudio();
     if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
     if (mode === 'menu') {
@@ -1594,6 +1636,7 @@ const Sim = (() => {
   function readInput() {
     pad = null;
     try { const ps = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of ps) if (p && p.connected && p.buttons.length >= 8) { pad = p; break; } } catch (e) {}
+    if (lbOpen) { if (pad && pad.buttons[1] && pad.buttons[1].pressed) lbShut(); pad = null; }
     const inp = { steer: 0, throttle: 0, brake: 0, hand: false, rate: 4.5 };
     inp.steer = ((keys.d || keys.arrowright) ? 1 : 0) - ((keys.a || keys.arrowleft) ? 1 : 0);
     if (keys.w || keys.arrowup) inp.throttle = 1;
@@ -1780,7 +1823,7 @@ const Sim = (() => {
     const o = opts(); if (champ) { o.track = champ.round; o.solo = false; }
     raceMode = champ ? 0 : setup.mode; tape = []; tapeT = 0;                // a championship visits every track in turn
     wakeAudio(); Sim.reset(o); syncTrack(); rebuildCars(); Sim.start(); $('lapTotal').textContent = R.laps; ghostReset();
-    mode = 'run'; resultsAt = 0; lastCount = -9; finalCalled = false; camTh = null;
+    mode = 'run'; resultsAt = 0; lastCount = -9; finalCalled = false; camTh = null; lbDone = false;
     $('call').textContent = ''; $('last').textContent = '-'; $('last').className = '';
     show(null);
   }
@@ -1821,6 +1864,7 @@ const Sim = (() => {
   function fillResults() {
     const ord = Sim.order(), me = ord.indexOf(R.player) + 1;
     $('resTitle').textContent = me === 1 ? 'You won' : 'Finished P' + me;
+    lbSend();
     const note = $('champNote'); note.hidden = !champ; $('again').textContent = 'Race again';
     if (raceMode === 1) { $('resTitle').textContent = 'Time trial: ' + fmt(R.player.best); note.hidden = false; note.textContent = 'Your best ever on ' + T.name + ' is ' + fmt(best) + '.'; $('again').textContent = 'Go again'; }
     if (raceMode === 2) {
@@ -1840,6 +1884,42 @@ const Sim = (() => {
     $('resBody').innerHTML = ord.map((c, i) => '<tr class="' + (c === R.player ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>' + c.name + '</td><td>' +
       (c.finished ? (i === 0 ? fmt(c.finishTime) : '+' + (c.finishTime - lead).toFixed(3)) : 'still racing') + '</td><td>' + fmt(c.best) + '</td></tr>').join('');
   }
+
+  // ------------------------------------------------------------ world times
+  // Best laps from everyone who plays, kept by a small server. With no address set the board stays hidden and nothing is sent.
+  const LB = '';
+  let lbOpen = false, lbDone = false, lbT = 0, lbWet = 0, lbName = '', lbSent = {};
+  try { lbName = (localStorage.getItem('apexhour-name') || '').slice(0, 12); lbSent = JSON.parse(localStorage.getItem('apexhour-sent') || '{}') || {}; } catch (e) {}
+  const esc = t => String(t).replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';');
+  const carName = id => { const q = Sim.SPECS.find(x => x.id === id); return q ? q.name : id; };
+  function lbLoad() {
+    const id = Sim.TRACKS[lbT].id, want = id + lbWet;
+    const tabs = (box, items, on, pick) => { box.textContent = ''; items.forEach((label, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', i === on); b.addEventListener('click', () => pick(i)); box.appendChild(b); }); };
+    tabs($('lbTrack'), Sim.TRACKS.map(t => t.name), lbT, i => { lbT = i; lbLoad(); });
+    tabs($('lbWx'), ['Dry', 'Rain'], lbWet, i => { lbWet = i; lbLoad(); });
+    $('lbBody').innerHTML = ''; $('lbNote').textContent = 'Loading…';
+    fetch(LB + '/top?track=' + id + '&wet=' + lbWet).then(r => { if (!r.ok) throw 0; return r.json(); }).then(rows => {
+      if (want !== Sim.TRACKS[lbT].id + lbWet) return;
+      $('lbNote').textContent = rows.length ? '' : 'No times yet. Set the first one.';
+      $('lbBody').innerHTML = rows.slice(0, 15).map((r, i) => '<tr class="' + (lbName && r.name === lbName.toUpperCase() ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + esc(carName(r.car)) + '</td><td>' + fmt(r.ms / 1000) + '</td></tr>').join('');
+    }).catch(() => { $('lbNote').textContent = 'The board could not be reached. Check the connection and try again.'; });
+  }
+  function lbShow() { lbOpen = true; lbT = Sim.TRACKS.indexOf(Sim.TRACKS.find(t => t.id === T.id)); if (lbT < 0) lbT = 0; lbWet = weather === 2 ? 1 : 0; $('lbName').value = lbName; $('board').hidden = false; lbLoad(); }
+  function lbShut() { lbOpen = false; $('board').hidden = true; $('lbName').blur(); for (const k in keys) keys[k] = false; }
+  function lbSend() {
+    const p = R.player, el = $('lbRank'), key = T.id + (weather === 2 ? ':wet' : ''), ms = Math.round((p.best || 0) * 1000);
+    if (lbDone) return; el.hidden = true; if (!LB || !ms || !p.finished) return; lbDone = true;
+    if (!lbName) { el.hidden = false; el.textContent = 'Add your name under World times to put your laps on the board.'; return; }
+    if (lbSent[key] && lbSent[key] <= ms) return;
+    const before = lbSent[key]; lbSent[key] = ms;
+    fetch(LB + '/lap', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ track: T.id, wet: weather === 2 ? 1 : 0, car: p.style, name: lbName, ms }) })
+      .then(r => { if (!r.ok) throw 0; return r.json(); })
+      .then(d => { try { localStorage.setItem('apexhour-sent', JSON.stringify(lbSent)); } catch (e) {} if (d.rank) { el.hidden = false; el.textContent = 'World times: your ' + fmt(ms / 1000) + ' is number ' + d.rank + ' on ' + T.name + (weather === 2 ? ' in the rain.' : '.'); } })
+      .catch(() => { lbSent[key] = before; });
+  }
+  if (LB) for (const b of document.querySelectorAll('.lbOpen')) { b.hidden = false; b.addEventListener('click', lbShow); }
+  $('lbClose').addEventListener('click', lbShut);
+  $('lbName').addEventListener('input', e => { lbName = e.target.value.replace(/[^A-Za-z0-9 _.-]/g, '').slice(0, 12).trim(); try { localStorage.setItem('apexhour-name', lbName); } catch (er) {} });
 
   // ------------------------------------------------------------ HUD
   const map = $('map'), mg = map.getContext('2d');
@@ -1923,6 +2003,7 @@ const Sim = (() => {
       if (m.spin) m.spin.forEach(o => o.rotateOnAxis(spinV.fromArray(o.userData.spinAxis), -c.vl / o.userData.r * dt));
       if (m.steer) m.steer.forEach(o => o.quaternion.fromArray(o.userData.q0).multiply(steerQ.setFromAxisAngle(spinV.fromArray(o.userData.steerAxis), -st)));
       m.tail.color.setHex(c.brake > 0.05 ? 0xff2412 : 0x5a0d08);
+      if (m.lamp) { m.lamp.rig.visible = lampsOn > 0; if (lampsOn) { const k = c.brake > 0.05 ? 1.1 : 0.55; m.lamp.tails[0].scale.setScalar(k); m.lamp.tails[1].scale.setScalar(k); m.lamp.pool.material.opacity = (c === R.player ? 0.6 : 0.45) * (0.5 + lampsOn * 0.5); } }
       // smoke and rubber
       if (mode !== 'run' || R.phase === 'countdown') return;
       if (weather === 2 && c.speed > 14 && c.surface !== 'grass' && Math.random() < 0.35) puff(c.rx - Math.cos(c.rth) * 2.2 + rnd(-0.7, 0.7), c.rz - Math.sin(c.rth) * 2.2 + rnd(-0.7, 0.7), false, c.ry);
@@ -2100,9 +2181,10 @@ const Sim = (() => {
     const c = focus || R.player;
     sky.position.copy(camera.position);
     sun.position.set(c.x + SUN.x * 150, c.y + SUN.y * 150, c.z + SUN.z * 150); sun.target.position.set(c.x, c.y, c.z);
-    if (headlight.intensity > 0) {
-      const hx = Math.cos(c.rth), hz = Math.sin(c.rth);
-      headlight.position.set(c.rx + hx * 1.6, c.ry + 0.9, c.rz + hz * 1.6); headlight.target.position.set(c.rx + hx * 40, c.ry - 1, c.rz + hz * 40);
+    if (lampsOn) {
+      // each beam leaves from one of the car's own headlamps and follows the car's pitch and lean
+      const m = models[R.cars.indexOf(c)], L = m && m.lamp;
+      if (L) { m.g.updateMatrixWorld(true); beams.forEach((b, i) => { const sd = i ? 1 : -1; b.position.set(L.x - 0.05, L.y, sd * L.z); m.body.localToWorld(b.position); b.target.position.set(L.x + 34, L.y - 2.3, sd * (L.z + 1.6)); m.body.localToWorld(b.target.position); }); }
     }
     if (rain.visible) {
       const a = rainG.attributes.position.array, fall = dt * 38, sp = (focus || R.player).speed, cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
