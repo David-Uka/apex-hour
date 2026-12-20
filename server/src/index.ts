@@ -1,7 +1,7 @@
 // World times for Apex Hour: the best lap per driver name, per track, dry and wet.
 // One KV entry per board holds the top rows as JSON.
 
-const TRACKS: Record<string, number> = { ridge: 50000, carousel: 40000, harbour: 25000, mountain: 50000, speedway: 45000 }; // fastest lap accepted, ms
+const TRACKS: Record<string, number> = { ridge: 50000, carousel: 40000, harbour: 25000, mountain: 50000, speedway: 45000, parkway: 60000 }; // fastest lap accepted, ms
 const CARS = ["m3", "zupra", "rwb", "snake", "jesco", "eonr", "evia", "terzo", "tachion", "eone", "sp3", "avent", "sf26", "r26"];
 const ORIGINS = ["https://david-uka.github.io", "http://localhost:8765", "http://127.0.0.1:8765"];
 const KEEP = 50;
