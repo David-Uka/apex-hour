@@ -71,6 +71,9 @@ button { font: inherit; color: inherit; }
   justify-content: safe center; overflow-y: auto;
   background: linear-gradient(90deg, rgba(16,18,22,.96) 0%, rgba(16,18,22,.9) 70%, rgba(16,18,22,0) 100%); }
 .panel[hidden] { display: none; }
+#settings { z-index: 40; background: linear-gradient(90deg, rgb(16,18,22) 0%, rgb(16,18,22) 82%, rgba(16,18,22,0) 100%); }
+#settings .pset > div { padding: 4px 8px; border-left: 3px solid transparent; }
+#settings .pset > div.on { border-left-color: var(--signal); }
 #board { z-index: 40; background: linear-gradient(90deg, rgb(16,18,22) 0%, rgb(16,18,22) 82%, rgba(16,18,22,0) 100%); }
 #board input { align-self: flex-start; width: min(260px, 100%); background: none; border: 1px solid rgba(246,240,228,.4); color: var(--paper); padding: 8px 10px; font: 700 20px var(--font-display); text-transform: uppercase; }
 #board input:focus { outline: 2px solid var(--signal); outline-offset: 2px; }
@@ -95,8 +98,12 @@ tr.me td { color: var(--signal); font-weight: 600; }
 .opts { display: flex; flex-wrap: wrap; gap: 2px 4px; max-width: 492px; }
 .opts .opt { flex: 0 0 auto; }
 .pagehead { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: .18em; text-transform: uppercase; color: var(--signal); }
-#menu.page-car .opt:not([data-row="0"]):not([data-row="1"]):not([data-row="2"]), #menu.page-car .only-race { display: none !important; }
-#menu.page-race .opt[data-row="0"], #menu.page-race .opt[data-row="1"], #menu.page-race .opt[data-row="2"], #menu.page-race .only-car { display: none !important; }
+#menu.page-car .opt:not([data-row="0"]):not([data-row="1"]):not([data-row="2"]):not([data-row="12"]), #menu.page-car .only-race { display: none !important; }
+#credits { font: 700 20px var(--font-display); color: var(--signal); font-variant-numeric: tabular-nums; }
+#upSeg button.sel { outline: 2px solid var(--signal); outline-offset: 1px; }
+#upSeg button:disabled { opacity: .45; cursor: default; }
+#toSetup.locked { background: none; color: var(--dim); border: 1px solid rgba(246,240,228,.3); }
+#menu.page-race .opt[data-row="0"], #menu.page-race .opt[data-row="1"], #menu.page-race .opt[data-row="2"], #menu.page-race .opt[data-row="12"], #menu.page-race .only-car { display: none !important; }
 #menu.page-car { width: min(500px, 100%); background: linear-gradient(90deg, rgba(16,18,22,.92), rgba(16,18,22,.75) 70%, rgba(16,18,22,0)); }
 .pset { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 8px; }
 .opts .opt[data-row="0"], .opts .opt[data-row="1"] { flex-basis: 100%; }
@@ -188,7 +195,7 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
   </div>
   <div class="corner bl"><canvas id="map" width="340" height="340" aria-label="Track map"></canvas></div>
   <div class="corner br">
-    <div class="row"><div class="gear" id="gear">1</div><div><span id="speed">0</span> <span class="unit">km/h</span></div></div>
+    <div class="row"><div class="gear" id="gear">1</div><div><span id="speed">0</span> <span class="unit" id="unit">km/h</span></div></div>
     <div class="rpm"><i id="rpm"></i></div>
     <div id="tag"></div>
     <div class="sub" id="wearLine" style="text-align:right"></div>
@@ -229,6 +236,7 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
       <div class="bars" id="carBars"></div>
     </div>
     <div class="opt" data-row="2"><div class="label">Paint</div><div class="seg" id="paints"></div></div>
+    <div class="opt" data-row="12"><div class="label">Upgrades</div><div class="seg small" id="upSeg"></div></div>
     <div class="opt" data-row="10"><div class="label">Mode</div><div class="seg small" id="modeSeg"></div></div>
     <div class="opt" data-row="11"><div class="label">Weather</div><div class="seg small" id="wxSeg"></div></div>
     <div class="opt" data-row="3"><div class="label">Laps</div><div class="seg" id="lapsSeg"></div></div>
@@ -239,8 +247,9 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
     <div class="opt" data-row="8"><div class="label">Driving aids</div><div class="seg small" id="assistSeg"></div></div>
     <div class="opt" data-row="9"><div class="label">Graphics</div><div class="seg small" id="gfxSeg"></div></div>
   </div>
-  <div class="only-car" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="cta" id="toSetup" type="button">Choose this car</button><span class="note">Drag to look around the car. Scroll to zoom.</span></div>
-  <div class="only-race" style="display:flex;gap:10px;flex-wrap:wrap"><button class="cta" id="start" type="button">Start race</button><button class="cta" id="champBtn" type="button" style="background:var(--paper)">Championship</button><button class="cta" id="toCar" type="button" style="background:none;color:var(--paper);border:1px solid rgba(246,240,228,.4)">Back to garage</button><button class="cta lbOpen" type="button" hidden style="background:none;color:var(--paper);border:1px solid rgba(246,240,228,.4)">World times</button></div>
+  <div class="only-car" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="cta" id="toSetup" type="button">Choose this car</button><span id="credits"></span></div>
+  <p class="note only-car" id="careerNote">Race to earn credits. Spend them on cars and upgrades. Drag to look around the car.</p>
+  <div class="only-race" style="display:flex;gap:10px;flex-wrap:wrap"><button class="cta" id="start" type="button">Start race</button><button class="cta" id="champBtn" type="button" style="background:var(--paper)">Championship</button><button class="cta" id="toCar" type="button" style="background:none;color:var(--paper);border:1px solid rgba(246,240,228,.4)">Back to garage</button><button class="cta lbOpen" type="button" hidden style="background:none;color:var(--paper);border:1px solid rgba(246,240,228,.4)">World times</button><button class="cta setOpen" type="button" style="background:none;color:var(--paper);border:1px solid rgba(246,240,228,.4)">Settings</button></div>
   <p class="note" id="modelnote" hidden></p>
   <p class="note" id="padnote">No controller seen yet. Connect it, then press any button on it.</p>
   <details>
@@ -282,6 +291,7 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
   <button class="cta" id="resume" type="button">Resume</button>
   <button class="cta" id="restart1" type="button" style="background:var(--paper)">Restart race</button>
   <button class="cta" id="quit" type="button" style="background:var(--paper)">Back to garage</button>
+  <button class="cta setOpen" type="button" style="background:none;color:var(--paper);border:1px solid rgba(246,240,228,.4)">Settings</button>
 </section>
 
 <section class="panel" id="results" hidden>
@@ -289,12 +299,20 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
   <table class="results"><thead><tr><th>Pos</th><th>Driver</th><th>Race time</th><th>Best lap</th></tr></thead><tbody id="resBody"></tbody></table>
   <p class="note" id="champNote" hidden></p>
   <p class="note" id="resDrift"></p>
+  <p class="note ok" id="payNote" hidden></p>
   <p class="note ok" id="lbRank" hidden></p>
   <button class="cta" id="again" type="button">Race again</button>
   <button class="cta" id="replayBtn" type="button" style="background:var(--paper)">Watch replay</button>
   <button class="cta" id="garage" type="button" style="background:var(--paper)">Change car</button>
   <button class="cta lbOpen" type="button" hidden style="background:none;color:var(--paper);border:1px solid rgba(246,240,228,.4)">World times</button>
   <p class="note">Press A on the controller or Enter to race again, B or Backspace for the garage.</p>
+</section>
+
+<section class="panel" id="settings" hidden>
+  <h2>Settings</h2>
+  <div class="pset" id="setRows"></div>
+  <p class="note">Controller: D-pad up and down to pick a row, left and right to change it, B to close. Keys: arrows and Escape.</p>
+  <button class="cta" id="setClose" type="button">Done</button>
 </section>
 
 <section class="panel" id="board" hidden>
@@ -484,7 +502,7 @@ const Sim = (() => {
     c.throttle = inp.throttle; c.brake = inp.brake; c.hand = !!inp.hand;
 
     const grass = c.surface === 'grass';
-    const mu = (grass ? 0.62 : c.surface === 'kerb' ? 1.15 : 1.3) * S.grip * R.grip * (1 - 0.16 * c.wear);        // a wet track and worn tyres both cost grip
+    const mu = (grass ? 0.62 : c.surface === 'kerb' ? 1.15 : 1.3) * S.grip * R.grip * (c.gripK || 1) * (1 - 0.16 * c.wear);        // a wet track and worn tyres both cost grip
     const down = S.down * (M / 1150) * vl * vl;                                   // aero load
     const shift = c.ax * M * CG_H / WHEELBASE;                     // weight moves back under power, forward under brakes
     const press = 1 + Math.min(1.3, speed * speed * c.kHere * Math.abs(c.camHere) / G);   // a banked corner presses the car into the road
@@ -675,6 +693,7 @@ const Sim = (() => {
     });
     R.player = makeCar('You', o.color || '#e8412c', o.solo ? 0 : 5, null, mine);
     R.grip = o.wet ? 0.78 : 1;
+    if (o.tune) { R.player.powerK = o.tune.power; R.player.gripK = o.tune.grip; }          // upgrades bought in the garage
     R.player.manual = !!o.manual; R.assist = !!o.assist; R.autogas = !!o.autogas; R.player.aids = !!o.assist;
     R.cars.push(R.player);
     R.phase = 'grid'; R.t = -3.6;
@@ -1536,7 +1555,71 @@ const Sim = (() => {
   }
 
   // ------------------------------------------------------------ sound
-  let ac = null, muted = false, eng = null;
+  let ac = null, bus = null, muted = false, eng = null;
+  // things the player sets once and keeps: sound levels, units, controller feel
+  const prefs = { vol: 8, music: 5, voice: 1, units: 0, sens: 1, rumble: 1, cam: 0 };
+  try { const o = JSON.parse(localStorage.getItem('apexhour-prefs') || 'null'); if (o) for (const k in prefs) if (Number.isFinite(o[k])) prefs[k] = o[k]; } catch (e) {}
+  const savePrefs = () => { try { localStorage.setItem('apexhour-prefs', JSON.stringify(prefs)); } catch (e) {} };
+
+  // ---- music: a small step sequencer, so there is a soundtrack without shipping any audio files
+  const music = { g: null, next: 0, step: 0 };
+  const CHORDS = [[45, 3], [45, 3], [41, 4], [41, 4], [48, 4], [48, 4], [43, 4], [43, 4]];           // root note and its third: Am, F, C, G
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  function tone(f, t, dur, type, level, cut, f2) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(level, t + Math.min(0.02, dur / 4)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    if (cut) { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; o.connect(lp); lp.connect(g); } else o.connect(g);
+    g.connect(music.g); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function musicStep(s, t) {
+    const bar = Math.floor(s / 16) % 8, [root, third] = CHORDS[bar], q = s % 16, lift = Math.floor(s / 128) % 2;
+    if (q % 4 === 0) tone(130, t, 0.16, 'sine', 0.5, 0, 42);                                           // kick
+    if (q % 2 === 0) tone(hz(root - 12 + (q === 14 ? 12 : 0)), t, 0.2, 'sawtooth', 0.22, 420);          // bass
+    if (q === 0) for (const n of [0, third, 7]) tone(hz(root + 12 + n), t, 1.9, 'sawtooth', 0.05, 900); // pad
+    const arp = [0, 7, 12, third + 12, 7, 12, third + 12, 19][s % 8];
+    if (lift || q % 2 === 0) tone(hz(root + 24 + arp), t, 0.14, 'triangle', 0.07);
+    if (q % 4 === 2) tone(6200, t, 0.03, 'square', 0.012);                                              // tick
+  }
+  function musicTick() {
+    if (!ac || ac.state !== 'running') return;
+    if (!music.g) { music.g = ac.createGain(); music.g.gain.value = 0; music.g.connect(bus); music.next = ac.currentTime + 0.1; }
+    const racing = mode === 'run' || mode === 'replay';
+    music.g.gain.setTargetAtTime(prefs.music / 10 * (racing ? 0.22 : mode === 'pause' ? 0.4 : 0.8), ac.currentTime, 0.5);
+    if (!prefs.music || music.next < ac.currentTime - 0.5) { music.next = ac.currentTime + 0.08; if (!prefs.music) return; }
+    while (music.next < ac.currentTime + 0.25) { musicStep(music.step, music.next); music.step++; music.next += 60 / 112 / 4; }
+  }
+
+  // ---- race engineer: short spoken calls, using the voice built into the browser
+  let voice = null, radio = null;
+  function say(text, urgent) {
+    try {
+      const sy = window.speechSynthesis; if (!prefs.voice || !prefs.vol || !sy || muted) return;
+      if (sy.speaking && !urgent) return; if (urgent) sy.cancel();
+      if (!voice) { const vs = sy.getVoices(); voice = vs.find(v => /en-GB/i.test(v.lang) && /Daniel|Male|UK/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang)) || null; }
+      const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice; u.rate = 1.12; u.pitch = 0.95; u.volume = Math.min(1, prefs.vol / 10 + 0.1); sy.speak(u);
+    } catch (e) {}
+  }
+  const spoken = t => { const m = Math.floor(t / 60), sec = t - m * 60; return (m ? m + ' minute' + (m > 1 ? 's ' : ' ') : '') + sec.toFixed(1); };
+  function engineer(dt) {
+    const p = R.player, field = R.cars.length > 1;
+    if (!radio || radio.r !== R) radio = { r: R, pos: 0, hold: 0, laps: p.lapsDone, go: false, tyres: false, dmg: false, done: false, wrong: 0, fin: false };
+    const q = radio, pos = Sim.order().indexOf(p) + 1;
+    if (R.phase === 'countdown') return;
+    if (!q.go) { q.go = true; q.pos = pos; say(field ? 'Lights out. Go, go, go.' : 'Track is clear. Push.', true); return; }
+    if (R.phase === 'done' || p.finished) { if (!q.done) { q.done = true; say(!field ? 'Chequered flag. Best lap, ' + spoken(p.best || 0) + '.' : pos === 1 ? 'Chequered flag. P 1! Brilliant drive.' : pos <= 3 ? 'Chequered flag. P ' + pos + '. On the podium, well done.' : 'Chequered flag. P ' + pos + '. Good effort.', true); } return; }
+    if (p.lapsDone !== q.laps) {
+      q.laps = p.lapsDone; if (p.lapsDone < 1) return;
+      const left = R.laps - p.lapsDone, bestNow = p.last && p.best && p.last <= p.best + 1e-6;
+      let gap = '';
+      if (field && pos > 1) { const a = Sim.order()[pos - 2]; gap = ' Car ahead, ' + Math.max(0.1, (a.dist - p.dist) / Math.max(20, p.speed)).toFixed(1) + ' seconds.'; }
+      say((left === 1 ? 'Final lap. ' : '') + spoken(p.last) + (bestNow && p.lapsDone > 1 ? ', that is your best lap.' : '.') + (field ? ' P ' + pos + '.' : '') + gap, true); return;
+    }
+    if (p.wrongWay) { q.wrong += dt; if (q.wrong > 1.5) { q.wrong = -6; say('You are going the wrong way. Turn around.', true); } } else if (q.wrong > 0) q.wrong = 0;
+    if (field && pos !== q.pos) { q.hold += dt; if (q.hold > 1.6) { say(pos < q.pos ? (pos === 1 ? 'You lead the race. P 1.' : 'Good move. P ' + pos + '.') : 'Lost a place. P ' + pos + '.'); q.pos = pos; q.hold = 0; } } else q.hold = 0;
+    if (!q.tyres && p.wear > 0.32) { q.tyres = true; say('Tyres are going off. Box when you can.'); }
+    if (!q.dmg && p.dmg > 0.25) { q.dmg = true; say('We see damage on the car. Pit to repair it.'); }
+    if (p.pit > 0 && !q.fin) { q.fin = true; q.tyres = q.dmg = false; say('In the box. Fresh tyres going on.', true); } else if (p.pit <= 0) q.fin = false;
+  }
   // Each car's engine: cylinders and rev range set the pitch, the three levels set its character
   // (main = firing note, sub = the burble an octave below, top = the scream an octave above).
   const VOICES = {
@@ -1556,12 +1639,12 @@ const Sim = (() => {
     try {
       if (!ac) {
         const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-        ac = new A();
-        const f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'lowpass'; g.gain.value = 0; f.connect(g); g.connect(ac.destination);
+        ac = new A(); bus = ac.createGain(); bus.gain.value = prefs.vol / 10; bus.connect(ac.destination);
+        const f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'lowpass'; g.gain.value = 0; f.connect(g); g.connect(bus);
         const osc = () => { const o = ac.createOscillator(), og = ac.createGain(); og.gain.value = 0; o.connect(og); og.connect(f); o.start(); return { o, g: og }; };
         const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), ch = buf.getChannelData(0);
         for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
-        const mk = (type, freq, q) => { const s = ac.createBufferSource(), bf = ac.createBiquadFilter(), bg = ac.createGain(); s.buffer = buf; s.loop = true; bf.type = type; bf.frequency.value = freq; bf.Q.value = q; bg.gain.value = 0; s.connect(bf); bf.connect(bg); bg.connect(ac.destination); s.start(); return bg; };
+        const mk = (type, freq, q) => { const s = ac.createBufferSource(), bf = ac.createBiquadFilter(), bg = ac.createGain(); s.buffer = buf; s.loop = true; bf.type = type; bf.frequency.value = freq; bf.Q.value = q; bg.gain.value = 0; s.connect(bf); bf.connect(bg); bg.connect(bus); s.start(); return bg; };
         eng = { main: osc(), sub: osc(), top: osc(), f, g, buf, voice: '', squeal: mk('bandpass', 1500, 4), rumble: mk('lowpass', 260, 0.7), wind: mk('highpass', 900, 0.5) };
       }
       if (ac.state === 'suspended') { const r = ac.resume(); if (r && r.catch) r.catch(() => {}); }
@@ -1577,11 +1660,11 @@ const Sim = (() => {
       s.buffer = eng.buf; bp.type = 'bandpass'; bp.frequency.value = rnd(140, 480); bp.Q.value = 0.9;
       const v = strength * rnd(0.5, 0.85);
       g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + rnd(0.09, 0.18));
-      s.connect(bp); bp.connect(g); g.connect(ac.destination); s.start(t, Math.random() * 1.5, 0.22);
+      s.connect(bp); bp.connect(g); g.connect(bus); s.start(t, Math.random() * 1.5, 0.22);
       const o = ac.createOscillator(), og = ac.createGain();            // the thump you feel in the chest
       o.type = 'triangle'; o.frequency.setValueAtTime(rnd(120, 170), t); o.frequency.exponentialRampToValueAtTime(45, t + 0.09);
       og.gain.setValueAtTime(v * 0.6, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-      o.connect(og); og.connect(ac.destination); o.start(t); o.stop(t + 0.13);
+      o.connect(og); og.connect(bus); o.start(t); o.stop(t + 0.13);
       setTimeout(() => { flameT = 0.12; }, at * 1000);
       at += rnd(0.05, 0.16);
     }
@@ -1591,19 +1674,20 @@ const Sim = (() => {
     const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
     o.type = 'triangle'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.25);
     g.gain.setValueAtTime(Math.min(0.4, v), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
-    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.3);
+    o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.3);
   }
   function beep(f, d) {
     if (!ac || muted || ac.state !== 'running') return;
     const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
     o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d);
+    o.connect(g); g.connect(bus); o.start(t); o.stop(t + d);
   }
 
   // ------------------------------------------------------------ input
   const keys = {}, prevB = {};
-  let pad = null, padSeen = false, mode = 'title', cam = 0;
+  let pad = null, padSeen = false, mode = 'title', cam = prefs.cam;
   window.addEventListener('keydown', e => {
+    if (setOpen) { e.preventDefault(); setKey(e.key); return; }
     if (lbOpen) { if (e.key === 'Escape') lbShut(); return; }
     const k = e.key.toLowerCase(); keys[k] = true; wakeAudio();
     if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
@@ -1618,7 +1702,7 @@ const Sim = (() => {
     if (k === 'backspace' && mode === 'results') toGarage();
     if ((k === 'backspace' || k === 'escape') && mode === 'menu' && page === 'race') { setPage('car'); return; }
     if (k === 'm') muted = !muted;
-    if (k === 'c') cam = (cam + 1) % 3;
+    if (k === 'c') { cam = (cam + 1) % 3; prefs.cam = cam; savePrefs(); }
     if (k === 'r' && mode === 'run' && R.player.speed < 12) Sim.resetCar(R.player);
     if (k === 'p' || k === 'escape') togglePause();
     if (k === 'enter') confirm();
@@ -1641,6 +1725,7 @@ const Sim = (() => {
     pad = null;
     try { const ps = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of ps) if (p && p.connected && p.buttons.length >= 8) { pad = p; break; } } catch (e) {}
     if (lbOpen) { if (pad && pad.buttons[1] && pad.buttons[1].pressed) lbShut(); pad = null; }
+    if (setOpen) { setPad(pad); pad = null; }
     const inp = { steer: 0, throttle: 0, brake: 0, hand: false, rate: 4.5 };
     inp.steer = ((keys.d || keys.arrowright) ? 1 : 0) - ((keys.a || keys.arrowleft) ? 1 : 0);
     if (keys.w || keys.arrowup) inp.throttle = 1;
@@ -1652,7 +1737,7 @@ const Sim = (() => {
       const bv = i => pad.buttons[i] ? Math.max(pad.buttons[i].value || 0, pad.buttons[i].pressed ? 1 : 0) : 0;
       const b = i => bv(i) > 0.5;
       let sx = pad.axes[0] || 0; sx = Math.abs(sx) < 0.08 ? 0 : (Math.abs(sx) - 0.08) / 0.92 * Math.sign(sx);
-      const curved = Math.sign(sx) * Math.pow(Math.abs(sx), 1.5);
+      const curved = Math.sign(sx) * Math.pow(Math.abs(sx), [1.9, 1.5, 1.15][prefs.sens]);
       const dp = (b(15) ? 1 : 0) - (b(14) ? 1 : 0);
       if (Math.abs(curved) > Math.abs(inp.steer) || dp) { inp.steer = dp || curved; inp.rate = dp ? 4.5 : 9; }
       inp.throttle = Math.max(inp.throttle, bv(7)); inp.brake = Math.max(inp.brake, bv(6));
@@ -1671,13 +1756,14 @@ const Sim = (() => {
       if (e1 && mode === 'menu' && page === 'race') setPage('car');
       if (mode === 'menu' && page === 'car') { const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0; if (Math.abs(rx) > 0.15 || Math.abs(ry) > 0.15) { orbit.a += rx * 0.04; orbit.h = clamp(orbit.h - ry * 0.02, 0.05, 1.2); orbit.idle = 0; } }
       const man = R.player.manual && mode === 'run', e3 = edge(3), e5 = edge(5), e4 = edge(4), e8 = edge(8);
-      if (e3 || (e5 && !man)) cam = (cam + 1) % 3;
+      if (e3 || (e5 && !man)) { cam = (cam + 1) % 3; prefs.cam = cam; savePrefs(); }
       if (man) { if (e5) Sim.shift(1); if (e4) Sim.shift(-1); }                       // bumpers are the paddles in a manual
       if (e8 && mode === 'run' && R.player.speed < 12) Sim.resetCar(R.player);   // back on track: Select only, and only when nearly stopped
     }
     return inp;
   }
   function rumble(ms, strong, weak) {
+    if (!prefs.rumble) return;
     try { const a = pad && pad.vibrationActuator; if (a && a.playEffect) { const r = a.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); if (r && r.catch) r.catch(() => {}); } } catch (e) {}
   }
 
@@ -1709,7 +1795,54 @@ const Sim = (() => {
       if (Number.isInteger(o[k]) && o[k] >= 0 && o[k] < n) setup[k] = o[k];
   }
   try { loadSetup(JSON.parse(localStorage.getItem('apexhour-setup') || 'null')); } catch (e) {}
-  const opts = () => ({ wet: setup.wx === 2, solo: setup.mode > 0, grid: GRIDS[setup.grid][1], manual: setup.gear === 1, assist: setup.assist >= 1, autogas: setup.assist === 2, track: setup.track, car: setup.car, color: PAINTS[setup.color], laps: LAPS[setup.laps], skill: DIFF[setup.diff][1] });
+  // ---- career: credits earned on track buy cars and upgrades
+  const PRICE = { snake: 30000, eone: 70000, terzo: 90000, tachion: 110000, eonr: 120000, evia: 140000, avent: 150000, sp3: 180000, jesco: 220000, r26: 350000, sf26: 400000 };
+  const UPS = [['Engine', 'eng', '+4% power'], ['Tyres', 'tyre', '+2.5% grip'], ['Weight', 'kg', 'lighter']];
+  const career = { cr: 20000, own: {}, up: {} };
+  try { const o = JSON.parse(localStorage.getItem('apexhour-career') || 'null'); if (o && Number.isFinite(o.cr)) { career.cr = o.cr; career.own = o.own || {}; career.up = o.up || {}; } } catch (e) {}
+  const saveCareer = () => { try { localStorage.setItem('apexhour-career', JSON.stringify(career)); } catch (e) {} };
+  const owned = id => !PRICE[id] || !!career.own[id];
+  const upOf = id => career.up[id] || { eng: 0, tyre: 0, kg: 0 };
+  const upCost = (id, lvl) => Math.round(Math.max(8000, (PRICE[id] || 0) * 0.12) * (lvl + 1) / 500) * 500;
+  const tuneOf = id => { const u = upOf(id); return { power: 1 + 0.04 * u.eng + 0.02 * u.kg, grip: 1 + 0.025 * u.tyre + 0.01 * u.kg }; };
+  const money = n => Math.round(n).toLocaleString('en-US');
+  let upSel = 0, paid = false;
+  function pickCar() {
+    const id = Sim.SPECS[setup.car].id;
+    if (owned(id)) return setPage('race');
+    if (career.cr < PRICE[id]) { $('careerNote').textContent = 'You need ' + money(PRICE[id] - career.cr) + ' more credits for this car. Race to earn them.'; return; }
+    career.cr -= PRICE[id]; career.own[id] = 1; saveCareer(); beep(880, 0.25); paintMenu(); $('careerNote').textContent = Sim.SPECS[setup.car].name + ' is yours.';
+  }
+  function buyUp(i) {
+    const id = Sim.SPECS[setup.car].id, key = UPS[i][1], u = upOf(id); upSel = i;
+    if (!owned(id) || u[key] >= 3) return paintMenu();
+    const cost = upCost(id, u[key]);
+    if (career.cr < cost) { $('careerNote').textContent = 'That upgrade costs ' + money(cost) + ' credits.'; return paintMenu(); }
+    career.cr -= cost; career.up[id] = Object.assign({}, u, { [key]: u[key] + 1 }); saveCareer(); beep(660, 0.2); applySetup();
+    $('careerNote').textContent = UPS[i][0] + ' level ' + (u[key] + 1) + ' fitted.';
+  }
+  function paintCareer() {
+    const id = Sim.SPECS[setup.car].id, mine = owned(id), u = upOf(id), b = $('toSetup');
+    $('credits').textContent = money(career.cr) + ' credits';
+    b.textContent = mine ? 'Choose this car' : (career.cr >= PRICE[id] ? 'Buy · ' : 'Locked · ') + money(PRICE[id]) + ' credits'; b.classList.toggle('locked', !mine && career.cr < PRICE[id]);
+    const box = $('upSeg'); box.textContent = '';
+    UPS.forEach(([name, key], i) => {
+      const x = document.createElement('button'); x.type = 'button'; x.className = row === 12 && upSel === i ? 'sel' : '';
+      x.textContent = name + ' ' + u[key] + '/3' + (u[key] < 3 ? ' · ' + money(upCost(id, u[key])) : ''); x.disabled = !mine || u[key] >= 3; x.setAttribute('aria-pressed', 'false');
+      x.addEventListener('click', () => { row = 12; buyUp(i); }); box.appendChild(x);
+    });
+  }
+  // prize money, paid once when the player takes the flag
+  function payOut() {
+    const p = R.player, el = $('payNote'); if (paid || !p.finished) return; paid = true;
+    const pos = Sim.order().indexOf(p) + 1; let sum = 0, why = '';
+    if (raceMode === 0) { sum = [10000, 7000, 5000, 3500, 2500, 2000][pos - 1] * R.laps / 3 * [0.8, 1, 1.3][setup.diff] * (setup.wx === 2 ? 1.2 : 1); why = 'P' + pos + ' prize'; }
+    else if (raceMode === 1) { sum = 1200 * R.laps; why = 'time trial'; }
+    else { sum = Math.min(15000, (p.driftPts + Math.round(p.combo || 0)) / 8); why = 'drift score'; }
+    sum = Math.round(sum / 100) * 100; career.cr += sum; saveCareer();
+    el.hidden = false; el.textContent = 'Earned ' + money(sum) + ' credits (' + why + '). You have ' + money(career.cr) + '.';
+  }
+  const opts = () => ({ tune: tuneOf(Sim.SPECS[setup.car].id), wet: setup.wx === 2, solo: setup.mode > 0, grid: GRIDS[setup.grid][1], manual: setup.gear === 1, assist: setup.assist >= 1, autogas: setup.assist === 2, track: setup.track, car: setup.car, color: PAINTS[setup.color], laps: LAPS[setup.laps], skill: DIFF[setup.diff][1] });
   const seg = (id, items, key, swatch) => {
     const box = $(id); box.textContent = '';
     items.forEach((label, i) => {
@@ -1732,6 +1865,7 @@ const Sim = (() => {
     for (const [id, key] of [['catSeg', 'cat'], ['paints', 'color'], ['lapsSeg', 'laps'], ['trackSeg', 'track'], ['diffSeg', 'diff'], ['gridSeg', 'grid'], ['gearSeg', 'gear'], ['assistSeg', 'assist'], ['gfxSeg', 'gfx'], ['modeSeg', 'mode'], ['wxSeg', 'wx']])
       [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', i === setup[key] ? 'true' : 'false'));
     [...$('opts').children].forEach(o => o.classList.toggle('focus', +o.dataset.row === row));
+    paintCareer();
   }
   function applySetup() {
     try { localStorage.setItem('apexhour-setup', JSON.stringify(setup)); } catch (e) {}
@@ -1739,19 +1873,20 @@ const Sim = (() => {
     Sim.reset(opts()); syncTrack(); rebuildCars(); paintMenu();
   }
   function nudge(d) {
+    if (row === 12) { upSel = (upSel + d + 3) % 3; paintMenu(); return; }
     if (row === 1) { const l = inCat(); setup.car = l[(l.indexOf(setup.car) + d + l.length) % l.length]; applySetup(); return; }
     const key = ['cat', 'car', 'color', 'laps', 'track', 'diff', 'grid', 'gear', 'assist', 'gfx', 'mode', 'wx'][row], n = [CATS.length, 0, PAINTS.length, LAPS.length, Sim.TRACKS.length, DIFF.length, 3, 2, 3, 2, 3, 3][row];
     setup[key] = (setup[key] + d + n) % n; if (row === 0) fitCar(); applySetup();
   }
   let page = 'car';
-  const pageRows = () => page === 'car' ? [0, 1, 2] : [10, 11, 3, 4, 5, 6, 7, 8, 9];
+  const pageRows = () => page === 'car' ? [0, 1, 2, 12] : [10, 11, 3, 4, 5, 6, 7, 8, 9];
   function moveRow(d) { const l = pageRows(), i = l.indexOf(row); row = l[((i < 0 ? 0 : i) + d + l.length) % l.length]; paintMenu(); }
   function setPage(p) {
     page = p; row = p === 'car' ? 1 : 4;
     $('menu').className = 'panel page-' + p; $('pageHead').textContent = p === 'car' ? 'Garage' : 'Race setup · ' + Sim.SPECS[setup.car].name;
     orbit.idle = 9; paintMenu();
   }
-  $('toSetup').addEventListener('click', () => setPage('race'));
+  $('toSetup').addEventListener('click', pickCar);
   $('toCar').addEventListener('click', () => setPage('car'));
   $('carPrev').addEventListener('click', () => { row = 1; nudge(-1); });
   $('carNext').addEventListener('click', () => { row = 1; nudge(1); });
@@ -1827,7 +1962,7 @@ const Sim = (() => {
     const o = opts(); if (champ) { o.track = champ.round; o.solo = false; }
     raceMode = champ ? 0 : setup.mode; tape = []; tapeT = 0;                // a championship visits every track in turn
     wakeAudio(); Sim.reset(o); syncTrack(); rebuildCars(); Sim.start(); $('lapTotal').textContent = R.laps; ghostReset();
-    mode = 'run'; resultsAt = 0; lastCount = -9; finalCalled = false; camTh = null; lbDone = false;
+    mode = 'run'; resultsAt = 0; lastCount = -9; finalCalled = false; camTh = null; lbDone = false; radio = null; paid = false; $('payNote').hidden = true;
     $('call').textContent = ''; $('last').textContent = '-'; $('last').className = '';
     show(null);
   }
@@ -1852,7 +1987,7 @@ const Sim = (() => {
   }
   function confirm() {
     if (mode === 'title') toGarage();
-    else if (mode === 'menu') { if (page === 'car') setPage('race'); else startRace(); }
+    else if (mode === 'menu') { if (page === 'car') { if (row === 12) buyUp(upSel); else pickCar(); } else startRace(); }
     else if (mode === 'results') nextOrAgain();
     else if (mode === 'pause') togglePause();
   }
@@ -1868,7 +2003,7 @@ const Sim = (() => {
   function fillResults() {
     const ord = Sim.order(), me = ord.indexOf(R.player) + 1;
     $('resTitle').textContent = me === 1 ? 'You won' : 'Finished P' + me;
-    lbSend();
+    lbSend(); payOut();
     const note = $('champNote'); note.hidden = !champ; $('again').textContent = 'Race again';
     if (raceMode === 1) { $('resTitle').textContent = 'Time trial: ' + fmt(R.player.best); note.hidden = false; note.textContent = 'Your best ever on ' + T.name + ' is ' + fmt(best) + '.'; $('again').textContent = 'Go again'; }
     if (raceMode === 2) {
@@ -1888,6 +2023,32 @@ const Sim = (() => {
     $('resBody').innerHTML = ord.map((c, i) => '<tr class="' + (c === R.player ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>' + c.name + '</td><td>' +
       (c.finished ? (i === 0 ? fmt(c.finishTime) : '+' + (c.finishTime - lead).toFixed(3)) : 'still racing') + '</td><td>' + fmt(c.best) + '</td></tr>').join('');
   }
+
+  // ------------------------------------------------------------ settings
+  const LEVELS = ['Off', '20%', '40%', '60%', '80%', '100%'];
+  const SET = [
+    ['Sound volume', 'vol', LEVELS, 2], ['Music', 'music', LEVELS, 2], ['Race engineer voice', 'voice', ['Off', 'On'], 1],
+    ['Speed shown in', 'units', ['km/h', 'mph'], 1], ['Camera', 'cam', ['Chase', 'Far chase', 'Cockpit'], 1],
+    ['Steering stick', 'sens', ['Gentle', 'Normal', 'Sharp'], 1], ['Controller vibration', 'rumble', ['Off', 'On'], 1],
+  ];
+  let setOpen = false, setRow = 0, setHeld = 0;
+  function applyPrefs() { if (bus) bus.gain.value = prefs.vol / 10; cam = prefs.cam; $('unit').textContent = prefs.units ? 'mph' : 'km/h'; if (!prefs.voice && window.speechSynthesis) window.speechSynthesis.cancel(); }
+  function paintSettings() {
+    const box = $('setRows'); box.textContent = '';
+    SET.forEach(([label, key, items, k], r) => {
+      const row = document.createElement('div'), l = document.createElement('div'), sg = document.createElement('div'); row.className = r === setRow ? 'on' : ''; l.className = 'label'; l.textContent = label; sg.className = 'seg small';
+      items.forEach((it, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = it; b.setAttribute('aria-pressed', Math.round(prefs[key] / k) === i ? 'true' : 'false'); b.addEventListener('click', () => { setRow = r; prefs[key] = i * k; savePrefs(); applyPrefs(); paintSettings(); }); sg.appendChild(b); });
+      row.append(l, sg); box.appendChild(row);
+    });
+  }
+  function setNudge(d) { const [, key, items, k] = SET[setRow]; prefs[key] = clamp(Math.round(prefs[key] / k) + d, 0, items.length - 1) * k; savePrefs(); applyPrefs(); paintSettings(); if (key === 'voice' && prefs.voice) say('Radio check.', true); }
+  function setShow() { setOpen = true; prefs.cam = cam; $('settings').hidden = false; paintSettings(); }
+  function setShut() { setOpen = false; $('settings').hidden = true; for (const k in keys) keys[k] = false; }
+  function setKey(k) { if (k === 'Escape' || k === 'Enter') setShut(); else if (k === 'ArrowUp') { setRow = (setRow + SET.length - 1) % SET.length; paintSettings(); } else if (k === 'ArrowDown') { setRow = (setRow + 1) % SET.length; paintSettings(); } else if (k === 'ArrowLeft') setNudge(-1); else if (k === 'ArrowRight') setNudge(1); }
+  function setPad(p) { const on = i => p && p.buttons[i] && p.buttons[i].pressed, now = on(12) ? 'ArrowUp' : on(13) ? 'ArrowDown' : on(14) ? 'ArrowLeft' : on(15) ? 'ArrowRight' : on(1) || on(0) ? 'Escape' : 0; if (now && now !== setHeld) setKey(now); setHeld = now; }
+  for (const b of document.querySelectorAll('.setOpen')) b.addEventListener('click', setShow);
+  $('setClose').addEventListener('click', setShut);
+  applyPrefs();
 
   // ------------------------------------------------------------ world times
   // Best laps from everyone who plays, kept by a small server. With no address set the board stays hidden and nothing is sent.
@@ -1943,7 +2104,7 @@ const Sim = (() => {
   let hudTick = 0;
   function drawHud(dt) {
     const p = R.player, kmh = Math.abs(p.speed) * 3.6, gear = p.manual ? p.gear : Sim.gearOf(p.speed, p.spec);
-    $('speed').textContent = Math.round(kmh);
+    $('speed').textContent = Math.round(prefs.units ? kmh * 0.6214 : kmh);
     $('gear').textContent = p.vl < -0.5 ? 'R' : gear;
     const rv = R.phase === 'countdown' ? 0.2 + p.throttle * 0.7 : Sim.revs(p.speed, gear, p.spec);
     const bar = $('rpm'); bar.style.width = (rv * 100).toFixed(0) + '%'; bar.className = rv > 0.9 ? 'red' : '';
@@ -2181,7 +2342,7 @@ const Sim = (() => {
     syncCars(mode === 'pause' ? 0 : dt);
     for (let i = 0; i < models.length; i++) if (models[i]) models[i].g.visible = !(mode === 'menu' && page === 'car') || R.cars[i] === R.player;
     updateCamera(dt, now / 1000);
-    feedback(dt);
+    feedback(dt); musicTick(); if (mode === 'run') { try { engineer(dt); } catch (e) {} }
     const c = focus || R.player;
     sky.position.copy(camera.position);
     sun.position.set(c.x + SUN.x * 150, c.y + SUN.y * 150, c.z + SUN.z * 150); sun.target.position.set(c.x, c.y, c.z);

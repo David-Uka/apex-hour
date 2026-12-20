@@ -53,3 +53,16 @@ Car models are the work of their authors on Sketchfab and are used under Creativ
 | 2026 Audi R26 | Dave Love | CC BY 4.0 |
 
 Sky, ground and tree assets are from Poly Haven (CC0). The 3D engine is three.js (MIT).
+
+## World times server
+
+`server/` holds the small Cloudflare Worker behind the World times board. It keeps the best lap per driver name for each track, dry and wet, in a KV namespace.
+
+```
+cd server
+npm install
+npm test          # runs the Worker tests locally
+npx cf deploy     # needs `cf auth login` first
+```
+
+The game reads the server address from the `LB` constant in `index.html`. Leave it empty to hide the board.
