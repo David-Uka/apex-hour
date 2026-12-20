@@ -1,0 +1,55 @@
+# Apex Hour
+
+A 3D racing game that runs in the browser. Fourteen cars in five classes, three tracks, five rivals, drifting, slipstreaming, a championship and a ghost of your best lap.
+
+**Play it:** https://david-uka.github.io/apex-hour/
+
+## Controls
+
+| | Controller | Keyboard |
+|---|---|---|
+| Steer | Left stick | A D or arrows |
+| Throttle | Right trigger | W or up |
+| Brake, reverse | Left trigger | S or down |
+| Handbrake | A button | Space |
+| Shift up, down (manual) | RB, LB | E, Q |
+| Look behind (hold) | X button | B |
+| Camera | Y button | C |
+| Pause | Start | P or Esc |
+
+On a phone or tablet, on-screen buttons appear during a race.
+
+## Running it yourself
+
+Double-click `play.command` on a Mac, or serve the folder with any static web server:
+
+```
+python3 -m http.server 8765
+```
+
+Then open http://localhost:8765. Opening `index.html` straight from disk works too, but the car models and photo textures will not load.
+
+## Credits
+
+A David Uka game.
+
+Car models are the work of their authors on Sketchfab and are used under Creative Commons licences. Several are non-commercial, so this game is free and must stay that way. Car names in the game are altered, and the game is not endorsed by any manufacturer.
+
+| Model | Author | Licence |
+|---|---|---|
+| 2021 BMW M3 (G80) | twr422 | CC BY 4.0 |
+| 2021 Toyota GR Supra A91-CF Edition | Ddiaz Design | CC BY-NC-SA 4.0 |
+| Porsche 911 RAUH-Welt | autoNgraphic | CC BY 4.0 |
+| 2026 Ford Shelby Super Snake Tekken 8 | Ddiaz Design | CC BY-NC-SA 4.0 |
+| Koenigsegg Jesko Attack | amogusstrikesback2 | CC BY 4.0 |
+| 2026 Tushek Aeon R Concept | Ddiaz Design | CC BY-NC-SA 4.0 |
+| 2024 Lotus Evija X | Ddiaz Design | CC BY-NC-SA 4.0 |
+| Lamborghini Terzo Millennio | amogusstrikesback2 | CC BY 4.0 |
+| RAESR Tachyon Tartarus | amogusstrikesback2 | CC BY 4.0 |
+| Tushek Aeon E | amogusstrikesback2 | CC BY 4.0 |
+| Ferrari Daytona SP3 | vecarz | CC BY-NC-SA 4.0 |
+| Lamborghini Aventador Roadster | vecarz | CC BY-NC 4.0 |
+| F1 Ferrari SF26 | vecarz | CC BY-NC-SA 4.0 |
+| 2026 Audi R26 | Dave Love | CC BY 4.0 |
+
+Sky, ground and tree assets are from Poly Haven (CC0). The 3D engine is three.js (MIT).
