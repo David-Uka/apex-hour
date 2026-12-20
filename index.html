@@ -1496,9 +1496,9 @@ const Sim = (() => {
   }
   const spinV = new THREE.Vector3(), steerQ = new THREE.Quaternion();
   // a driver for each car: helmet, visor and shoulders, sat where the seat is (forward, up, left of the car's centre)
-  const SEATS = { m3: [-0.15, 1.1, 0.38], zupra: [-0.45, 0.98, 0.36], gt3rs: [-0.2, 0.98, 0.36], snake: [-0.35, 1.08, 0.38], jesco: [0.25, 0.9, 0.33], eonr: [0.25, 0.88, 0.33], evia: [0.3, 0.86, 0.3],
-                  terzo: [0.3, 0.86, 0.32], tachion: [0.5, 0.82, 0], eone: [0.25, 0.88, 0.33], sp3: [0.1, 0.9, 0.35], avent: [0.15, 0.92, 0.38], vantage: [-0.25, 0.98, 0.36], mclf1: [0.35, 0.88, 0],
-                  sf26: [1.08, 0.96, 0, 1], r26: [1.08, 0.96, 0, 1], amr26: [1.08, 0.96, 0, 1], af1: [1.08, 0.96, 0, 1], f226: [1.08, 0.96, 0, 1] };   // a fourth value marks the lying-back pose
+  const SEATS = { m3: [-0.15, 0.94, 0.38], zupra: [-0.45, 0.94, 0.36], gt3rs: [-0.2, 0.98, 0.36], snake: [-0.35, 1.08, 0.38], jesco: [0.25, 0.9, 0.33], eonr: [0.25, 0.88, 0.33], evia: [0.3, 0.86, 0.3],
+                  terzo: [0.3, 0.86, 0.32], tachion: [0.5, 0.82, 0], eone: [0.25, 0.88, 0.33], sp3: [0.1, 0.9, 0.35], avent: [0.15, 0.92, 0.38], vantage: [-0.25, 0.92, 0.36], mclf1: [0.35, 0.88, 0],
+                  sf26: [0.05, 0.8, 0, 1], r26: [0.05, 0.8, 0, 1], amr26: [0.05, 0.8, 0, 1], af1: [0.05, 0.8, 0, 1], f226: [0.05, 0.8, 0, 1] };   // a fourth value marks the lying-back pose
   const helmetG = new THREE.SphereGeometry(0.135, 14, 10), visorG = new THREE.BoxGeometry(0.1, 0.075, 0.2), torsoG = new THREE.BoxGeometry(0.26, 0.42, 0.42);
   const suitM = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.8 }), visorM = new THREE.MeshStandardMaterial({ color: 0x0c0d10, roughness: 0.15, metalness: 0.4 });
   // The driver: one rigged figure, bent into a driving position once, then frozen into plain meshes so every car can carry a copy.
@@ -1508,9 +1508,9 @@ const Sim = (() => {
     LeftArm: [0.95, 0, 0.95], RightArm: [0.95, 0, -0.95], LeftForeArm: [0, 0, 0.3], RightForeArm: [0, 0, -0.3],
   };
   const POSE_F = window.__poseF || {
-    Hips: [0.75, 0, 0], Spine: [-0.2, 0, 0], Neck: [-0.45, 0, 0],
-    LeftUpLeg: [1.0, 0, 0.03], RightUpLeg: [1.0, 0, -0.03], LeftLeg: [-0.3, 0, 0], RightLeg: [-0.3, 0, 0], LeftFoot: [0.5, 0, 0], RightFoot: [0.5, 0, 0],
-    LeftArm: [0.95, 0, 0.95], RightArm: [0.95, 0, -0.95], LeftForeArm: [0, 0, 0.3], RightForeArm: [0, 0, -0.3],
+    Hips: [-0.75, 0, 0], Spine: [0.05, 0, 0], Neck: [0.5, 0, 0],                // a negative tilt leans the body back
+    LeftUpLeg: [0.85, 0, 0.03], RightUpLeg: [0.85, 0, -0.03], LeftLeg: [-0.3, 0, 0], RightLeg: [-0.3, 0, 0], LeftFoot: [0.4, 0, 0], RightFoot: [0.4, 0, 0],
+    LeftArm: [0.95, 0, 0.05], RightArm: [0.95, 0, -0.05], LeftForeArm: [0, 0, 0.3], RightForeArm: [0, 0, -0.3],
   };
   let driverSrc = null, driverLow = null;
   function loadDriver() {
@@ -1538,9 +1538,29 @@ const Sim = (() => {
       driverLow = bake(POSE_F); driverSrc = bake(POSE); seatDrivers();
     }, undefined, () => {});
   }
+  // Where a car's steering wheel is, found by the name of the part or of its material. Null when the model does not say.
+  function findWheel(inst, g) {
+    g.updateMatrixWorld(true);
+    const box = new THREE.Box3(), size = new THREE.Vector3(), mats = o => o.isMesh ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    const tests = [o => /steering_?wheel|direksiyon|^Steer_\d/i.test(o.name), o => mats(o).some(m => /steeringwheel|steer_circle|direksiyon/i.test(m.name || '')), o => /STEER_HR/.test(o.name)];
+    for (const t of tests) {
+      box.makeEmpty(); inst.traverse(o => { if (t(o)) box.expandByObject(o); });
+      if (!box.isEmpty()) { box.getSize(size); if (Math.max(size.x, size.y, size.z) < 0.8) return box.getCenter(new THREE.Vector3()); }
+    }
+    return null;
+  }
+  // The driver goes behind the steering wheel when the model has one, otherwise at a seat position set by hand, and never above the roof.
   function seatDrivers() {
     if (!driverSrc) return;
-    R.cars.forEach((c, i) => { const m = models[i], seat = SEATS[c.style]; if (!m || !seat || m.driver) return; const d = (seat[3] ? driverLow : driverSrc).clone(); d.position.set(seat[0] - 0.08, seat[1] - 0.66, -seat[2]); m.body.add(d); m.driver = d; });
+    R.cars.forEach((c, i) => {
+      const m = models[i], seat = (window.__seats && window.__seats[c.style]) || SEATS[c.style]; if (!m || !m.body || m.driver || (!seat && !m.wheelAt)) return;
+      // single seaters and very low cars get the lying-back pose, which needs less headroom
+      const single = !!(seat && seat[3]), low = single || (m.roof > 0 && m.roof < 1.12), W = m.wheelAt; let x, y, z;
+      if (W) { x = W.x - (low ? 0.2 : 0.52); y = W.y - (single ? 0.5 : low ? 0.42 : 0.3); z = W.z; }
+      else { x = seat[0] - 0.08 + (low && !single ? 0.35 : 0); y = seat[1] - 0.66; z = -seat[2]; }
+      if (m.roof) y = Math.min(y, m.roof - (single ? 0.98 : low ? 0.8 : 0.95));     // the helmet stays under the roof, or under the roll hoop
+      const d = (low ? driverLow : driverSrc).clone(); d.position.set(x, Math.max(y, 0.14), z); m.body.add(d); m.driver = d; m.seatZ = z;
+    });
   }
   // Headlamps and tail lamps: a glow on each lamp and the light they throw on the road. Hidden by day.
   const glowTex = tex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,0.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
@@ -1576,7 +1596,7 @@ const Sim = (() => {
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
     scene.add(g); setTimeout(seatDrivers, 0);
-    return { g, body, wheels: [], pivots: [], tail: { color: { setHex() {} } }, spin, steer, lamp: addLamps(g, body, id) };
+    return { g, body, wheels: [], pivots: [], tail: { color: { setHex() {} } }, spin, steer, lamp: addLamps(g, body, id), wheelAt: findWheel(inst, g), roof: new THREE.Box3().setFromObject(inst).max.y };
   }
   // models are fetched one at a time, when their car is first chosen, because some are large
   let modelCfg = null;
@@ -2408,7 +2428,7 @@ const Sim = (() => {
     if (camTh === null) { camTh = want; camPos.set(c.rx - Math.cos(want) * 8, c.ry + 3, c.rz - Math.sin(want) * 8); camera.position.copy(camPos); }
     camTh += wrapA(want - camTh) * Math.min(1, dt * 5.5);
     if (cam === 2) {
-      const seat = SEATS[c.style] ? SEATS[c.style][2] : 0, low = SEATS[c.style] && SEATS[c.style][3], lx = Math.sin(c.rth) * seat, lz = -Math.cos(c.rth) * seat;      // the driver sits on the left
+      const mm = models[R.cars.indexOf(c)], seat = mm && mm.seatZ !== undefined ? -mm.seatZ : SEATS[c.style] ? SEATS[c.style][2] : 0, low = SEATS[c.style] && SEATS[c.style][3], lx = Math.sin(c.rth) * seat, lz = -Math.cos(c.rth) * seat;      // the driver sits on the left
       camera.position.set(c.rx + Math.cos(c.rth) * 0.35 + lx, c.ry + 1.18, c.rz + Math.sin(c.rth) * 0.35 + lz);
       look.set(c.rx + Math.cos(c.rth) * 20 + lx, c.ry + 1.0 + c.grade * 20, c.rz + Math.sin(c.rth) * 20 + lz);
     } else {
