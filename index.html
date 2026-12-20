@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Apex Hour</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<meta name="theme-color" content="#101216">
 <meta name="claude:search" content="Apex Hour is a 3D racing game that runs in the browser. You pick one of fourteen cars in five classes (sports, muscle, hyper, electric and formula), its paint, one of three tracks (a hilly circuit, a circuit with banked corners and a banked high-speed oval), the laps, how fast the rivals are and whether they drive the same car or a mixed grid, automatic or manual gears and an optional brake assist, then race five computer rivals with a game controller or the keyboard. It has tyre grip, weight transfer, drifting with drift points, slipstreaming, kerbs, gravel traps and barriers, a chase camera, speedometer, lap timer and minimap, and an opening screen where the field races on its own. A driving game, racer or track racing game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -970,7 +973,8 @@ const Sim = (() => {
   };
   (() => {
     const far = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000), new THREE.MeshLambertMaterial({ color: photos.grass ? 0x5f7a3a : 0x4f6a35 }));
-    far.rotation.x = -Math.PI / 2; far.position.set(MID.x, -26, MID.z); world.add(far);
+    let lowY = 0; for (let i = 0; i < T.n; i++) lowY = Math.min(lowY, T.y[i]);            // the far ground must stay below the lowest valley the road visits
+    far.rotation.x = -Math.PI / 2; far.position.set(MID.x, Math.min(-26, lowY - 16), MID.z); world.add(far);
     const size = SPAN + 2400, seg = Math.min(280, Math.round(size / 14));
     const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2); g.translate(MID.x, 0, MID.z);
     const a = g.attributes.position;
@@ -1887,7 +1891,7 @@ const Sim = (() => {
 
   // ------------------------------------------------------------ world times
   // Best laps from everyone who plays, kept by a small server. With no address set the board stays hidden and nothing is sent.
-  const LB = '';
+  const LB = 'https://apex-hour-times.stage-clock-relay.workers.dev';
   let lbOpen = false, lbDone = false, lbT = 0, lbWet = 0, lbName = '', lbSent = {};
   try { lbName = (localStorage.getItem('apexhour-name') || '').slice(0, 12); lbSent = JSON.parse(localStorage.getItem('apexhour-sent') || '{}') || {}; } catch (e) {}
   const esc = t => String(t).replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';');
