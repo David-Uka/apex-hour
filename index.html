@@ -96,6 +96,10 @@ tr.me td { color: var(--signal); font-weight: 600; }
 #boot p { margin: 0; font-family: var(--font-display); font-weight: 600; letter-spacing: .22em; text-transform: uppercase; font-size: 14px; color: var(--dim); }
 #boot .tip { letter-spacing: .04em; text-transform: none; font-size: 16px; color: var(--paper); max-width: 46ch; }
 .credits { font-size: 12.5px; line-height: 1.5; color: var(--dim); } .credits b { color: var(--paper); font-weight: 600; }
+#modelnote { color: var(--signal); font-weight: 600; }
+#soundnote { position: fixed; z-index: 30; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); background: var(--signal); color: #14120a; border: 0; cursor: pointer;
+  font-family: var(--font-display); font-weight: 800; font-size: 16px; letter-spacing: .06em; text-transform: uppercase; padding: 8px 16px 7px; }
+#soundnote[hidden] { display: none; }
 #title { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; padding: 0 6vw 15vh; cursor: pointer;
   background: linear-gradient(0deg, rgba(10,11,14,.78), rgba(10,11,14,0) 50%); }
 #title[hidden] { display: none; }
@@ -150,6 +154,7 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
 <body>
 <canvas id="view"></canvas>
 
+<button id="soundnote" type="button" hidden></button>
 <div id="rush"></div>
 <div id="touch" hidden><button id="tL" type="button" aria-label="Steer left">&#9664;</button><button id="tR" type="button" aria-label="Steer right">&#9654;</button><button id="tBrake" type="button">Brake</button><button id="tGas" type="button">Gas</button><button id="tHand" type="button">Drift</button><button id="tPause" type="button" aria-label="Pause">II</button></div>
 <div class="hud" id="hud" hidden>
@@ -1311,7 +1316,10 @@ const Sim = (() => {
       try { custom[id] = prepModel(g.scene, c, id); modelState[id] = 'ready'; } catch (e) { modelState[id] = 'failed'; console.warn('Car model "' + id + '" could not be used:', e); }
       note.hidden = true;
       if (custom[id]) R.cars.forEach((c, i) => { if (c.style === id && models[i]) { scene.remove(models[i].g); models[i] = buildCar(c.color, c.style); } });
-    }, e => { if (e && e.total) modelProg[id] = e.loaded / e.total; }, () => { modelState[id] = 'failed'; note.hidden = !MODELS[id]; if (MODELS[id]) note.textContent = 'The ' + sp.name + ' model did not load, so it is using a stand-in body.'; });
+    }, e => {
+      if (e && e.total) modelProg[id] = e.loaded / e.total;
+      if (MODELS[id] && e && e.loaded) { note.hidden = false; note.textContent = 'Loading the ' + sp.name + ' model: ' + (e.total ? Math.round(e.loaded / e.total * 100) + '% of ' + Math.round(e.total / 1048576) + ' MB' : Math.round(e.loaded / 1048576) + ' MB so far'); }
+    }, () => { modelState[id] = 'failed'; note.hidden = !MODELS[id]; if (MODELS[id]) note.textContent = 'The ' + sp.name + ' model did not load, so it is using a stand-in body.'; });
   }
   function buildCar(color, styleId) {
     if (custom[styleId]) return buildCustom(color, styleId);
@@ -1529,7 +1537,7 @@ const Sim = (() => {
       if (b(0) && mode === 'run') inp.hand = true;
       if (b(1)) inp.hand = true;
       if (b(2) && mode === 'run') lookBack = true;
-      const edge = i => { const now = b(i), was = prevB[i]; prevB[i] = now; return now && !was; };
+      const edge = i => { const now = b(i), was = prevB[i]; prevB[i] = now; if (now && !was && (!ac || ac.state !== 'running')) wakeAudio(); return now && !was; };
       if (edge(9)) { if (mode === 'run' || mode === 'pause') togglePause(); else confirm(); }
       if (edge(0) && mode !== 'run') confirm();
       const ly = pad.axes[1] || 0, lx = pad.axes[0] || 0;
@@ -1853,7 +1861,16 @@ const Sim = (() => {
     if (Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
   }
   let rumbleT = 0; const snd = { gear: 1, thr: 0, cut: 0 };
+  let soundCheck = 0;
+  $('soundnote').addEventListener('click', () => { if (muted) muted = false; wakeAudio(); });
   function feedback(dt) {
+    soundCheck -= dt;
+    if (soundCheck <= 0) {
+      soundCheck = 0.5;
+      const blocked = !ac || ac.state !== 'running', n = $('soundnote'), show = (mode === 'run' || mode === 'menu') && (blocked || muted);
+      n.hidden = !show;
+      if (show) n.textContent = muted ? 'Sound is muted: click here or press M' : 'Sound is off: click here or press any key';
+    }
     const c = R.player, racing = mode === 'run' && R.phase !== 'grid';
     if (eng) {
       const now = ac.currentTime, on = racing && !muted;
