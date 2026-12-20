@@ -7,7 +7,7 @@
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon.png">
 <meta name="theme-color" content="#101216">
-<meta name="claude:search" content="Apex Hour is a 3D racing game that runs in the browser. You pick one of nineteen cars in five classes (sports, muscle, hyper, electric and formula), its paint, one of three tracks (a hilly circuit, a circuit with banked corners and a banked high-speed oval), the laps, how fast the rivals are and whether they drive the same car or a mixed grid, automatic or manual gears and an optional brake assist, then race five computer rivals with a game controller or the keyboard. It has tyre grip, weight transfer, drifting with drift points, slipstreaming, kerbs, gravel traps and barriers, a chase camera, speedometer, lap timer and minimap, and an opening screen where the field races on its own. A driving game, racer or track racing game.">
+<meta name="claude:search" content="Apex Hour is a 3D racing game that runs in the browser. You pick one of twenty-eight cars in five classes (sports, muscle, hyper, electric and formula), its paint, one of three tracks (a hilly circuit, a circuit with banked corners and a banked high-speed oval), the laps, how fast the rivals are and whether they drive the same car or a mixed grid, automatic or manual gears and an optional brake assist, then race five computer rivals with a game controller or the keyboard. It has tyre grip, weight transfer, drifting with drift points, slipstreaming, kerbs, gravel traps and barriers, a chase camera, speedometer, lap timer and minimap, and an opening screen where the field races on its own. A driving game, racer or track racing game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;900&family=Saira:wght@400;600&display=swap" rel="stylesheet">
@@ -497,12 +497,30 @@ const Sim = (() => {
       blurb: 'A Le Mans GT car: twin-turbo V8, slick tyres and a big wing. Far more grip than a road car.' },
     { id: 'mclf1',  name: 'MacLaren F1 GT',   cls: 'V12 supercar',      hp: 627,  nm: 650,  kg: 1120, top: 370, awd: false, down: 1.35, grip: 1.07, rear: 1.07, slide: 0.27, steer: 1.03, body: 'super',
       blurb: 'The longtail from 1997. Light, a howling V12, the driver sat in the middle, and no driver aids when new.' },
+    { id: 'senna', name: 'MacLaren Senna Widebody', cls: 'Track hypercar', hp: 800, nm: 800, kg: 1250, top: 335, awd: false, down: 2.40, grip: 1.13, rear: 1.09, slide: 0.24, steer: 1.05, body: 'super',
+      blurb: 'Built for lap time and nothing else: huge wing, very light, twin-turbo V8.' },
+    { id: 'venom', name: 'Henesey Venom F5', cls: 'V8 hypercar', hp: 1817, nm: 1617, kg: 1385, top: 440, awd: false, down: 1.50, grip: 1.08, rear: 1.07, slide: 0.30, steer: 1.02, body: 'super',
+      blurb: 'Over 1,800 horsepower through the rear wheels alone. Be patient with the throttle.' },
+    { id: 'tuatara', name: 'SCC Tuatara Striker', cls: 'V8 hypercar', hp: 1750, nm: 1735, kg: 1247, top: 440, awd: false, down: 1.95, grip: 1.10, rear: 1.08, slide: 0.28, steer: 1.03, body: 'super',
+      blurb: 'Slippery body with a track aero kit. Ferocious on any straight.' },
+    { id: 'chiron', name: 'Bugati Chiron SS 300', cls: 'W16 hypercar', hp: 1578, nm: 1600, kg: 1978, top: 445, awd: true, down: 1.45, grip: 1.07, rear: 1.08, slide: 0.18, steer: 0.98, body: 'super',
+      blurb: 'Sixteen cylinders, four turbos, four driven wheels. Heavy, stable and enormously fast.' },
+    { id: 'zonda', name: 'Pagany Zonda F', cls: 'V12 supercar', hp: 594, nm: 760, kg: 1230, top: 345, awd: false, down: 1.50, grip: 1.08, rear: 1.07, slide: 0.27, steer: 1.03, body: 'super',
+      blurb: 'A naturally aspirated V12 in a carbon tub. Light, loud and alive in your hands.' },
+    { id: 'm4', name: 'BWM M4 Widebody', cls: 'Tuned coupe', hp: 550, nm: 650, kg: 1700, top: 290, awd: false, down: 1.35, grip: 1.04, rear: 1.07, slide: 0.28, steer: 1.01, body: 'gt',
+      blurb: 'A wide-arched M4 with more power and more tyre than standard.' },
+    { id: 'u9', name: 'BYB Yangwang U9', cls: 'Electric supercar', hp: 1287, nm: 1680, kg: 2475, top: 309, awd: true, down: 1.40, grip: 1.05, rear: 1.08, slide: 0.17, steer: 0.98, body: 'super',
+      blurb: 'Four motors and a lot of weight. Launches hard and stays planted.' },
+    { id: 'speirling', name: 'MacMurtry Speirling', cls: 'Electric fan car', hp: 1000, nm: 1200, kg: 1000, top: 305, awd: false, down: 3.60, grip: 1.26, rear: 1.10, slide: 0.22, steer: 1.10, body: 'proto',
+      blurb: 'Tiny single seater with fans that suck it to the road. Corners like nothing else here.' },
+    { id: 'rb22', name: 'Rad Bull RB22', cls: 'Formula car', hp: 1000, nm: 800, kg: 770, top: 350, awd: false, down: 3.40, grip: 1.25, rear: 1.10, slide: 0.24, steer: 1.08, body: 'proto',
+      blurb: 'The newest Grand Prix car from the energy drink team.' },
   ];
-  const CAT = { gt3rs: 'Sports', f226: 'Formula', amr26: 'Formula', af1: 'Formula', vantage: 'Sports', mclf1: 'Hyper', sp3: 'Hyper', avent: 'Hyper', sf26: 'Formula', r26: 'Formula', m3: 'Sports', zupra: 'Sports', snake: 'Muscle', jesco: 'Hyper', eonr: 'Hyper', evia: 'Electric', terzo: 'Electric', tachion: 'Electric', eone: 'Electric' };
+  const CAT = { senna: 'Hyper', venom: 'Hyper', tuatara: 'Hyper', chiron: 'Hyper', zonda: 'Hyper', m4: 'Sports', u9: 'Electric', speirling: 'Electric', rb22: 'Formula', gt3rs: 'Sports', f226: 'Formula', amr26: 'Formula', af1: 'Formula', vantage: 'Sports', mclf1: 'Hyper', sp3: 'Hyper', avent: 'Hyper', sf26: 'Formula', r26: 'Formula', m3: 'Sports', zupra: 'Sports', snake: 'Muscle', jesco: 'Hyper', eonr: 'Hyper', evia: 'Electric', terzo: 'Electric', tachion: 'Electric', eone: 'Electric' };
   for (const sp of SPECS) {
     sp.cat = CAT[sp.id];
     // launch = how well it puts power down from rest (engine over the driven wheels, wide slicks); stop = brake strength against a road car
-    const tune = { gt3rs: [1.2, 1.3], f226: [1.15, 3.4], jesco: [1.25, 1.15], sp3: [1.3, 1.15], zupra: [1.12, 1], m3: [1.1, 1], snake: [1.05, 1], avent: [1.1, 1.15], sf26: [1.15, 3.4], r26: [1.15, 3.4], amr26: [1.15, 3.4], af1: [1.15, 3.3], vantage: [1.2, 1.5], mclf1: [1.2, 1.1] }[sp.id] || [1, 1.1];
+    const tune = { senna: [1.25, 1.4], venom: [1.25, 1.15], tuatara: [1.25, 1.15], chiron: [1.1, 1.15], zonda: [1.2, 1.15], m4: [1.1, 1], speirling: [1.4, 3.0], rb22: [1.15, 3.4], gt3rs: [1.2, 1.3], f226: [1.15, 3.4], jesco: [1.25, 1.15], sp3: [1.3, 1.15], zupra: [1.12, 1], m3: [1.1, 1], snake: [1.05, 1], avent: [1.1, 1.15], sf26: [1.15, 3.4], r26: [1.15, 3.4], amr26: [1.15, 3.4], af1: [1.15, 3.3], vantage: [1.2, 1.5], mclf1: [1.2, 1.1] }[sp.id] || [1, 1.1];
     sp.launch = tune[0]; sp.stop = tune[1];
     sp.mass = sp.kg; sp.power = sp.hp * 745.7 * (sp.cat === 'Formula' ? 0.95 : 0.88); sp.fmax = sp.nm * 20;
     sp.drag = sp.power / Math.pow(sp.top * 1.07 / 3.6, 3);          // a little in hand, so the car really gets to its top speed
@@ -1376,7 +1394,7 @@ const Sim = (() => {
   // Car models loaded from the models folder take the place of the built-in bodies.
   const custom = {}, modelState = {}, modelProg = {};
   const MODEL_BASE = window.APEX_MODEL_BASE || 'models/';        // set this to load the car models from another address
-  const CREDITS = {m3: ['2021 BMW M3 (G80)', 'twr422', 'CC BY 4.0'], zupra: ['2021 Toyota GR Supra A91-CF Edition', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], gt3rs: ['2023 Porsche 911 GT3 RS', 'Res1n', 'CC BY 4.0'], f226: ['Formula F226', 'CarlosCG31', 'CC BY 4.0'], snake: ['2026 Ford Shelby Super Snake Tekken 8', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], jesco: ['Koenigsegg Jesko Attack', 'amogusstrikesback2', 'CC BY 4.0'], eonr: ['2026 Tushek Aeon R Concept', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], evia: ['2024 Lotus Evija X', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], terzo: ['Lamborghini Terzo Millennio', 'amogusstrikesback2', 'CC BY 4.0'], tachion: ['RAESR Tachyon Tartarus', 'amogusstrikesback2', 'CC BY 4.0'], eone: ['Tushek Aeon E', 'amogusstrikesback2', 'CC BY 4.0'], sp3: ['Ferrari Daytona SP3', 'vecarz', 'CC BY-NC-SA 4.0'], avent: ['Lamborghini Aventador Roadster', 'vecarz', 'CC BY-NC 4.0'], sf26: ['F1 Ferrari SF26', 'vecarz', 'CC BY-NC-SA 4.0'], r26: ['2026 Audi R26', 'Dave Love', 'CC BY 4.0'], amr26: ['2026 Aston Martin AMR26', 'Dave Love', 'CC BY 4.0'], af1: ['Aston Martin formula 1 car', 'annabellecomstock', 'CC BY 4.0'], vantage: ['2020 Aston Martin Vantage GTE', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], mclf1: ['1997 McLaren F1 GT', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], driver: ['Race driver', 'BELAZ', 'CC BY 4.0'], driftpark: ['Drift Race Track Free', 'Nicholas-3D', 'CC BY-ND 4.0'], crowd: ['20 NPC Characters Pack - Lowpoly', 'its author on Sketchfab', 'CC BY 4.0']};
+  const CREDITS = {m3: ['2021 BMW M3 (G80)', 'twr422', 'CC BY 4.0'], zupra: ['2021 Toyota GR Supra A91-CF Edition', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], gt3rs: ['2023 Porsche 911 GT3 RS', 'Res1n', 'CC BY 4.0'], f226: ['Formula F226', 'CarlosCG31', 'CC BY 4.0'], snake: ['2026 Ford Shelby Super Snake Tekken 8', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], jesco: ['Koenigsegg Jesko Attack', 'amogusstrikesback2', 'CC BY 4.0'], eonr: ['2026 Tushek Aeon R Concept', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], evia: ['2024 Lotus Evija X', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], terzo: ['Lamborghini Terzo Millennio', 'amogusstrikesback2', 'CC BY 4.0'], tachion: ['RAESR Tachyon Tartarus', 'amogusstrikesback2', 'CC BY 4.0'], eone: ['Tushek Aeon E', 'amogusstrikesback2', 'CC BY 4.0'], sp3: ['Ferrari Daytona SP3', 'vecarz', 'CC BY-NC-SA 4.0'], avent: ['Lamborghini Aventador Roadster', 'vecarz', 'CC BY-NC 4.0'], sf26: ['F1 Ferrari SF26', 'vecarz', 'CC BY-NC-SA 4.0'], r26: ['2026 Audi R26', 'Dave Love', 'CC BY 4.0'], amr26: ['2026 Aston Martin AMR26', 'Dave Love', 'CC BY 4.0'], af1: ['Aston Martin formula 1 car', 'annabellecomstock', 'CC BY 4.0'], vantage: ['2020 Aston Martin Vantage GTE', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], mclf1: ['1997 McLaren F1 GT', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], senna: ["18' McLaren Senna Crxw Widebody Kit", 'Crxw._', 'CC BY 4.0'], venom: ['2023 Hennessey Venom F5 Revolution Roadster', 'kevin (sohyalebret)', 'CC BY 4.0'], tuatara: ['2023 SSC Tuatara Striker', 'Ddiaz Design', 'CC BY-NC-SA 4.0'], chiron: ['Bugatti Chiron Super Sport 300+', 'kevin (sohyalebret)', 'CC BY 4.0'], zonda: ['Pagani Zonda F', 'GT Cars: Hyperspeed', 'CC BY 4.0'], m4: ['BMW M4 Widebody Modified', 'VTDAT23', 'CC BY 4.0'], u9: ['2024 BYD Yangwang U9', 'love.me.again.r', 'CC BY 4.0'], speirling: ['2026 McMurtry Speirling', 'Kevin Love', 'CC BY 4.0'], rb22: ['2026 Redbull RB22', 'Dave Love', 'CC BY 4.0'], driver: ['Race Car Driver', 'tomkart', 'CC BY 4.0'], driftpark: ['Drift Race Track Free', 'Nicholas-3D', 'CC BY-ND 4.0'], crowd: ['20 NPC Characters Pack - Lowpoly', 'its author on Sketchfab', 'CC BY 4.0']};
   $('creditList').innerHTML = Object.keys(CREDITS).map(k => '<b>' + CREDITS[k][0] + '</b> by ' + CREDITS[k][1] + ' (' + CREDITS[k][2] + ')').join(' · ');
   const MODELS = {
     m3:      { file: '2021_bmw_m3_g80.glb', length: 4.79, paint: ['paint_shader_opaque'] },
@@ -1397,6 +1415,15 @@ const Sim = (() => {
     af1:     { file: 'aston_martin_formula_1_car.glb', length: 5.5 },
     vantage: { file: '2020_aston_martin_vantage_gte.glb', length: 4.7 },
     mclf1:   { file: '1997_mclaren_f1_gt.glb', length: 4.93 },
+    senna:   { file: '18_mclaren_senna_crxw_widebody_kit_animated.glb', length: 4.74 },
+    venom:   { file: '2023__hennessey_venom_f5_revolution_roadster.glb', length: 4.67 },
+    tuatara: { file: '2023_ssc_tuatara_striker.glb', length: 4.63 },
+    chiron:  { file: 'bugatti_chiron_super_sport_300.glb', length: 4.54 },
+    zonda:   { file: 'pagani_zonda_f.glb', length: 4.44 },
+    m4:      { file: 'bmw_m4_widebody_modified.glb', length: 4.79 },
+    u9:      { file: '2024_byd_yangwang_u9.glb', length: 4.97 },
+    speirling: { file: '2026_mcmurtry_speirling.glb', length: 3.45 },
+    rb22:    { file: '2026_redbull_rb22.glb', length: 5.5 },
     eone:    { file: 'tushek_aeon_e.glb', length: 4.6, paint: ['carpaint', 'carpaint_custom01', 'carpaint_custom02', 'carpaint_custom03'] },
   };
   function prepModel(src, cfg, id) {
@@ -1500,44 +1527,30 @@ const Sim = (() => {
   // a driver for each car: helmet, visor and shoulders, sat where the seat is (forward, up, left of the car's centre)
   const SEATS = { m3: [-0.15, 0.94, 0.38], zupra: [-0.45, 0.94, 0.36], gt3rs: [-0.2, 0.98, 0.36], snake: [-0.35, 1.08, 0.38], jesco: [0.25, 0.9, 0.33], eonr: [0.25, 0.88, 0.33], evia: [0.3, 0.86, 0.3],
                   terzo: [0.3, 0.86, 0.32], tachion: [0.5, 0.82, 0], eone: [0.25, 0.88, 0.33], sp3: [0.1, 0.9, 0.35], avent: [0.15, 0.92, 0.38], vantage: [-0.25, 0.92, 0.36], mclf1: [0.35, 0.88, 0],
-                  sf26: [0.05, 0.8, 0, 1], r26: [0.05, 0.8, 0, 1], amr26: [0.05, 0.8, 0, 1], af1: [0.05, 0.8, 0, 1], f226: [0.05, 0.8, 0, 1] };   // a fourth value marks the lying-back pose
+                  sf26: [0.05, 0.8, 0, 1], r26: [0.05, 0.8, 0, 1], amr26: [0.05, 0.8, 0, 1], af1: [0.05, 0.8, 0, 1], f226: [0.05, 0.8, 0, 1], rb22: [0.05, 0.8, 0, 1], speirling: [0, 0.8, 0, 1],
+                  senna: [0.15, 0.9, 0.35], venom: [0.15, 0.9, 0.35], tuatara: [0.15, 0.9, 0.35], chiron: [0.1, 0.94, 0.36], zonda: [0.15, 0.9, 0.34], m4: [-0.2, 1.0, 0.37], u9: [0.1, 0.95, 0.37] };   // a fourth value marks the lying-back pose
   const helmetG = new THREE.SphereGeometry(0.135, 14, 10), visorG = new THREE.BoxGeometry(0.1, 0.075, 0.2), torsoG = new THREE.BoxGeometry(0.26, 0.42, 0.42);
   const suitM = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.8 }), visorM = new THREE.MeshStandardMaterial({ color: 0x0c0d10, roughness: 0.15, metalness: 0.4 });
-  // The driver: one rigged figure, bent into a driving position once, then frozen into plain meshes so every car can carry a copy.
-  const POSE = window.__pose || {
-    Hips: [0.22, 0, 0], Spine: [-0.06, 0, 0], Neck: [-0.12, 0, 0],
-    LeftUpLeg: [1.75, 0, 0.05], RightUpLeg: [1.75, 0, -0.05], LeftLeg: [-0.35, 0, 0], RightLeg: [-0.35, 0, 0], LeftFoot: [0.3, 0, 0], RightFoot: [0.3, 0, 0],
-    LeftArm: [0.95, 0, 0.95], RightArm: [0.95, 0, -0.95], LeftForeArm: [0, 0, 0.3], RightForeArm: [0, 0, -0.3],
-  };
-  const POSE_F = window.__poseF || {
-    Hips: [-0.75, 0, 0], Spine: [0.05, 0, 0], Neck: [0.5, 0, 0],                // a negative tilt leans the body back
-    LeftUpLeg: [0.85, 0, 0.03], RightUpLeg: [0.85, 0, -0.03], LeftLeg: [-0.3, 0, 0], RightLeg: [-0.3, 0, 0], LeftFoot: [0.4, 0, 0], RightFoot: [0.4, 0, 0],
-    LeftArm: [0.95, 0, 0.05], RightArm: [0.95, 0, -0.05], LeftForeArm: [0, 0, 0.3], RightForeArm: [0, 0, -0.3],
-  };
-  let driverSrc = null, driverLow = null;
+  // The driver: a seated figure in a driving position (model by tomkart), scaled to human size and split into suit, helmet and visor
+  // so they can be painted. Its origin is moved to the seat under the hips; it faces +z in the file and the cars face +x.
+  const DRV = { scale: 0.62, hip: [0.62, 0.38, -0.34], hands: [0.33, 0.57], top: 0.97 };       // hands: forward and up from the hips; top: helmet top above the hips
+  let driverGeo = null;
+  const suitMat = new THREE.MeshStandardMaterial({ color: 0xdedbd2, roughness: 0.85, metalness: 0 }), visorMat = new THREE.MeshStandardMaterial({ color: 0x0c0d10, roughness: 0.2, metalness: 0.4 });
   function loadDriver() {
     if (!THREE.GLTFLoader) return;
-    new THREE.GLTFLoader().load(MODEL_BASE + 'race_driver.glb', g => {
-      const root = g.scene, e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3(), hips = new THREE.Vector3(), rest = new Map();
-      root.traverse(o => { if (o.isBone) rest.set(o, o.quaternion.clone()); });
-      const bake = pose => {
-        const out = new THREE.Group();
-        rest.forEach((q0, o) => { o.quaternion.copy(q0); const k = o.name.replace(/_\d+$/, ''); if (pose[k]) o.quaternion.multiply(q.setFromEuler(e.set(pose[k][0], pose[k][1], pose[k][2]))); });
-        root.updateMatrixWorld(true);
-        rest.forEach((q0, o) => { if (/^Hips/.test(o.name)) o.getWorldPosition(hips); });
-        root.traverse(o => {
-          if (!o.isSkinnedMesh) return;
-          o.skeleton.update();
-          const src = o.geometry, n = src.attributes.position.count, np = new Float32Array(n * 3);
-          for (let i = 0; i < n; i++) { o.boneTransform(i, v); v.applyMatrix4(o.matrixWorld).sub(hips); np[i * 3] = v.x; np[i * 3 + 1] = v.y; np[i * 3 + 2] = v.z; }
-          const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(np, 3)); if (src.attributes.uv) geo.setAttribute('uv', src.attributes.uv); geo.setIndex(src.index); geo.computeVertexNormals();
-          const mat = o.material.clone(); mat.skinning = false; if (mat.metalness !== undefined) { mat.metalness = 0; mat.roughness = 0.75; }
-          out.add(new THREE.Mesh(geo, mat));
-        });
-        out.rotation.y = Math.PI / 2;                                // the figure faces +z, the cars face +x
-        return out;
-      };
-      driverLow = bake(POSE_F); driverSrc = bake(POSE); seatDrivers();
+    new THREE.GLTFLoader().load((window.APEX_MODEL_BASE || 'models/') + 'race_car_driver.glb', g => {
+      let mesh = null; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; }); if (!mesh) return;
+      const src = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry, p = src.attributes.position, n = p.count, v = new THREE.Vector3();
+      const pos = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld); pos[i * 3] = (v.x - DRV.hip[0]) * DRV.scale; pos[i * 3 + 1] = (v.y - DRV.hip[1]) * DRV.scale; pos[i * 3 + 2] = (v.z - DRV.hip[2]) * DRV.scale; }
+      const parts = [[], [], []];                                    // suit, helmet, visor
+      for (let t = 0; t < n; t += 3) {
+        const cy = (pos[t * 3 + 1] + pos[t * 3 + 4] + pos[t * 3 + 7]) / 3, cz = (pos[t * 3 + 2] + pos[t * 3 + 5] + pos[t * 3 + 8]) / 3;
+        const helmet = Math.hypot(cy - 0.79, cz + 0.25) < 0.2, visor = helmet && cz > -0.16 && Math.abs(cy - 0.8) < 0.055;
+        const part = parts[visor ? 2 : helmet ? 1 : 0]; for (let k = 0; k < 9; k++) part.push(pos[t * 3 + k]);
+      }
+      driverGeo = parts.map(a => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(a), 3)); geo.computeVertexNormals(); return geo; });
+      seatDrivers();
     }, undefined, () => {});
   }
   // Where a car's steering wheel is, found by the name of the part or of its material. Null when the model does not say.
@@ -1553,23 +1566,19 @@ const Sim = (() => {
   }
   // The driver goes behind the steering wheel when the model has one, otherwise at a seat position set by hand, and never above the roof.
   function seatDrivers() {
-    if (!driverSrc) return;
+    if (!driverGeo) return;
     R.cars.forEach((c, i) => {
       const m = models[i], seat = (window.__seats && window.__seats[c.style]) || SEATS[c.style]; if (!m || !m.body || m.driver || (!seat && !m.wheelAt)) return;
-      // single seaters and very low cars get the lying-back pose, which needs less headroom
-      const single = !!(seat && seat[3]), low = single || (m.roof > 0 && m.roof < 1.12), W = m.wheelAt; let x, y, z;
-      if (W) { x = W.x - (low ? 0.2 : 0.52); y = W.y - (single ? 0.5 : low ? 0.42 : 0.3); z = W.z; }
-      else { x = seat[0] - 0.08 + (low && !single ? 0.35 : 0); y = seat[1] - 0.66; z = -seat[2]; }
-      if (m.roof) y = Math.min(y, m.roof - (single ? 0.98 : low ? 0.8 : 0.95));     // the helmet stays under the roof, or under the roll hoop
-      const d = (low ? driverLow : driverSrc).clone(); d.position.set(x, Math.max(y, 0.14), z);
-      const cut = (single ? 0.07 : low ? 0.14 : 0.2) - d.position.y;                // the car floor, measured from the driver's hips
-      d.traverse(o => {
-        if (!o.isMesh) return;
-        const g0 = o.geometry, p = g0.attributes.position, ix = g0.index.array, keep = [];
-        for (let i = 0; i < ix.length; i += 3) if (Math.max(p.getY(ix[i]), p.getY(ix[i + 1]), p.getY(ix[i + 2])) >= cut) keep.push(ix[i], ix[i + 1], ix[i + 2]);
-        const g1 = new THREE.BufferGeometry(); for (const k in g0.attributes) g1.setAttribute(k, g0.attributes[k]); g1.setIndex(keep); o.geometry = g1;
-      });
-      m.body.add(d); m.driver = d; m.seatZ = z;
+      // single seaters and very low cars lean the figure further back, which lowers the helmet and lifts the feet
+      const single = !!(seat && seat[3]), low = single || (m.roof > 0 && m.roof < 1.12), tilt = single ? 0.2 : low ? 0.3 : 0, W = m.wheelAt, cs = Math.cos(tilt), sn = Math.sin(tilt);
+      const hx = DRV.hands[0] * cs - DRV.hands[1] * sn, hy = DRV.hands[1] * cs + DRV.hands[0] * sn, top = DRV.top * cs - 0.25 * sn;
+      let x, y, z;
+      if (W) { x = W.x - hx; y = W.y - hy; z = W.z; } else { x = seat[0] - 0.08; y = seat[1] - 0.66; z = -seat[2]; }
+      if (m.roof && !single) y = Math.min(y, m.roof - top - 0.03);                    // the helmet stays under the roof
+      y = Math.max(y, single ? 0.06 : 0.12);                                          // and the seat stays above the floor
+      const d = new THREE.Group(), helmetMat = new THREE.MeshStandardMaterial({ color: c.color, roughness: 0.35, metalness: 0.1 }); helmetMat.color.convertSRGBToLinear();
+      [suitMat, helmetMat, visorMat].forEach((mat, k) => d.add(new THREE.Mesh(driverGeo[k], mat)));
+      d.rotation.order = 'YXZ'; d.rotation.set(-tilt, Math.PI / 2, 0); d.position.set(x, y, z); m.body.add(d); m.driver = d; m.seatZ = z;
     });
   }
   // Headlamps and tail lamps: a glow on each lamp and the light they throw on the road. Hidden by day.
@@ -1582,9 +1591,27 @@ const Sim = (() => {
     }
   });
   const poolG = new THREE.PlaneGeometry(1, 1); poolG.rotateX(-Math.PI / 2);
+  // The box around a car. Some models carry a stray point far from the body, so this samples the points themselves and keeps
+  // only those within a car's reach of the centre. Worked out once per model.
+  const boxCache = {};
+  function tightBox(obj, key) {
+    if (key && boxCache[key]) return boxCache[key].clone();
+    const out = new THREE.Box3(), v = new THREE.Vector3();
+    obj.updateMatrixWorld(true);
+    obj.traverse(o => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+      const p = o.geometry.attributes.position, step = Math.max(1, Math.floor(p.count / 4000)), arr = p.data ? p.data.array : p.array;
+      // compressed models store positions as whole numbers; three.js r128 does not scale those back when read from script
+      const k = !p.normalized ? 1 : arr instanceof Int16Array ? 1 / 32767 : arr instanceof Uint16Array ? 1 / 65535 : arr instanceof Int8Array ? 1 / 127 : arr instanceof Uint8Array ? 1 / 255 : 1;
+      for (let i = 0; i < p.count; i += step) { v.fromBufferAttribute(p, i).multiplyScalar(k).applyMatrix4(o.matrixWorld); if (Math.abs(v.x) < 4 && v.y > -0.5 && v.y < 2.6 && Math.abs(v.z) < 1.6) out.expandByPoint(v); }
+    });
+    if (out.isEmpty()) out.setFromObject(obj);
+    if (key) boxCache[key] = out.clone();
+    return out;
+  }
   function addLamps(g, body, id) {
     g.updateMatrixWorld(true);
-    const b = new THREE.Box3().setFromObject(body), sp = Sim.SPECS.find(q => q.id === id) || {}, open = /Formula/.test(sp.cls || '');
+    const b = tightBox(body, id), sp = Sim.SPECS.find(q => q.id === id) || {}, open = /Formula/.test(sp.cls || '');
     const z = open ? 0.2 : (b.max.z - b.min.z) * 0.34, y = open ? 0.42 : clamp(b.max.y * 0.5, 0.5, 0.72), rig = new THREE.Group(), tails = [];
     const glow = (col, x, yy, zz, size) => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); q.position.set(x, yy, zz); q.scale.setScalar(size); rig.add(q); return q; };
     for (const sd of [-1, 1]) { glow(0xfff0d0, b.max.x + 0.04, y, sd * z, 0.7); tails.push(glow(0xff2a12, b.min.x - 0.04, y + 0.08, sd * z, 0.55)); }
@@ -1607,7 +1634,7 @@ const Sim = (() => {
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
     scene.add(g); setTimeout(seatDrivers, 0);
-    return { g, body, wheels: [], pivots: [], tail: { color: { setHex() {} } }, spin, steer, mir, lamp: addLamps(g, body, id), wheelAt: findWheel(inst, g), roof: new THREE.Box3().setFromObject(inst).max.y };
+    return { g, body, wheels: [], pivots: [], tail: { color: { setHex() {} } }, spin, steer, mir, lamp: addLamps(g, body, id), wheelAt: findWheel(inst, g), roof: tightBox(body, id).max.y };
   }
   // models are fetched one at a time, when their car is first chosen, because some are large
   let modelCfg = null;
@@ -1809,6 +1836,14 @@ const Sim = (() => {
     af1:     { cyl: 6,  idle: 3800, red: 11500, main: 1.0, sub: 0.28, top: 0.5,  wave: 'square',   bright: 1.5, pops: 0.5 },
     vantage: { cyl: 8,  idle: 900,  red: 7200,  main: 0.9, sub: 0.8,  top: 0.2,  wave: 'sawtooth', bright: 1.0, pops: 1.0 },
     mclf1:   { cyl: 12, idle: 950,  red: 7600,  main: 0.9, sub: 0.3,  top: 0.7,  wave: 'sawtooth', bright: 1.4, pops: 0.8 },
+    senna:   { cyl: 8,  idle: 1000, red: 8500,  main: 1.0, sub: 0.5,  top: 0.45, wave: 'sawtooth', bright: 1.3, pops: 0.9 },
+    venom:   { cyl: 8,  idle: 900,  red: 8200,  main: 1.0, sub: 0.7,  top: 0.3,  wave: 'sawtooth', bright: 1.2, pops: 1.0 },
+    tuatara: { cyl: 8,  idle: 1000, red: 8800,  main: 1.0, sub: 0.5,  top: 0.45, wave: 'sawtooth', bright: 1.35, pops: 0.9 },
+    chiron:  { cyl: 16, idle: 700,  red: 7000,  main: 0.9, sub: 0.9,  top: 0.2,  wave: 'sawtooth', bright: 0.9, pops: 0.8 },
+    zonda:   { cyl: 12, idle: 1000, red: 8000,  main: 0.9, sub: 0.3,  top: 0.75, wave: 'sawtooth', bright: 1.5, pops: 0.9 },
+    m4:      { cyl: 6,  idle: 900,  red: 7300,  main: 0.9, sub: 0.6,  top: 0.25, wave: 'sawtooth', bright: 1.05, pops: 0.9 },
+    rb22:    { cyl: 6,  idle: 4000, red: 12000, main: 1.0, sub: 0.2,  top: 0.6,  wave: 'square',   bright: 1.7, pops: 0.5 },
+    u9:      { ev: 1, whine: 14 }, speirling: { ev: 1, whine: 22 },
     evia:    { ev: 1, whine: 16 }, terzo: { ev: 1, whine: 13 }, tachion: { ev: 1, whine: 18 }, eone: { ev: 1, whine: 12 },
   };
   function wakeAudio() {
