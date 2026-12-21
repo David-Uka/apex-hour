@@ -283,6 +283,8 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
   </details>
 </section>
 
+<div id="pitFade" style="position:fixed;inset:0;z-index:15;background:#050608;opacity:0;pointer-events:none;display:flex;align-items:center;justify-content:center;font:900 italic 44px var(--font-display);color:var(--signal);letter-spacing:.04em;text-transform:uppercase">Pit stop</div>
+
 <section class="panel" id="pause" hidden>
   <h2>Paused</h2>
   <div class="pset">
@@ -399,7 +401,7 @@ const Sim = (() => {
       cp: [[21.2,154.2],[10.1,143.5],[-0.6,132.8],[-11.1,122.4],[-21.5,112.2],[-32.1,101.8],[-42.8,91.3],[-53.8,80.6],[-65,69.7],[-76.4,58.7],[-87.9,47.6],[-99.1,36.2],[-110.2,24.7],[-122.4,14.3],[-133.5,2.8],[-141.8,-10.6],[-145.5,-25.8],[-144,-41.4],[-139.3,-56.8],[-133.5,-71.8],[-127.2,-86.6],[-119.1,-100.4],[-108,-111.6],[-94,-118.6],[-78.4,-120.6],[-62.6,-118.5],[-47.1,-114.2],[-31.9,-109.2],[-16.7,-104],[-1.4,-99],[13.8,-94.2],[29.1,-89.1],[43.7,-82.6],[56.5,-72.9],[65.6,-60],[67.4,-45.4],[58.9,-33.1],[45.1,-24.3],[30.1,-17.5],[14.6,-12.6],[-1.5,-12.3],[-17.4,-16.2],[-31.9,-23.5],[-41.2,-35.9],[-44.1,-52.1],[-50.3,-66.9],[-62.6,-75.3],[-76.4,-72.8],[-86.2,-61.1],[-93.9,-47.1],[-99.2,-32.5],[-99,-17.7],[-92.3,-4.2],[-82.2,7.4],[-70.4,17.2],[-59.6,28.5],[-48.7,39.7],[-36.9,50.2],[-25.1,60.9],[-13.5,72],[-1.7,83.1],[11,93.1],[26.1,98.3],[42.7,98],[58.7,99],[69.9,108.6],[72.1,123.6],[66.6,138.8],[58.5,152.8],[47.2,162.5],[33.4,162.7]] },
   ];
   const T = { halfW: 6.5, kerbW: 1.2, wall: 16, index: -1 };
-  const PIT = { s0: -125, s1: 145, b0: 25, b1: 100, limit: 22.2 };     // metres from the start line: lane start and end, the boxes, and the 80 km/h limit
+  const PIT = { s0: -270, s1: -30, b0: -200, b1: -110, limit: 22.2 };     // metres from the start line: lane start and end, the boxes, and the 80 km/h limit
   function setTrack(ti) {
     const def = TRACKS[ti] || TRACKS[0], CP = def.cp || [], SCALE = 1;
     T.index = TRACKS.indexOf(def); T.id = def.id; T.name = def.name; T.halfW = def.halfW; T.wall = def.wall; T.model = def.model || null;
@@ -533,7 +535,7 @@ const Sim = (() => {
 
   function makeCar(name, color, slot, ai, spec) {
     const back = 9 + slot * 7.5, idx = (T.n - Math.round(back / T.ds)) % T.n, off = (slot % 2 ? 2.7 : -2.7) * Math.min(1, T.halfW / 6);
-    return { name, color, ai, spec, slot, style: spec.id, auto: !!ai,
+    return { name, color, ai, spec, slot, pitDur: 0, pitFrom: 0, pitSide: 0, style: spec.id, auto: !!ai,
       x: T.x[idx] + T.nx[idx] * off, z: T.z[idx] + T.nz[idx] * off, y: T.y[idx], grade: 0, gy: 0, kHere: 0, camHere: 0, vmax: 0, gear: 1, manual: false, limiter: false, tow: 0, helped: 0, aids: false, wear: 0, dmg: 0, pit: 0, th: T.th[idx], vx: 0, vz: 0, om: 0,
       steer: 0, throttle: 0, brake: 0, hand: false, ax: 0, ay: 0, slipF: 0, slipR: 0, spin: 0, drift: 0, beta: 0, combo: 0, comboT: 0, driftPts: 0, driftBest: 0, lost: 0, banked: 0, bankT: 0, delta: 0,
       idx, dist: -Math.round(back / T.ds), prog: -back / T.ds, off, surface: 'track',
@@ -658,6 +660,17 @@ const Sim = (() => {
     let ps = bi * T.ds; if (ps > T.len / 2) ps -= T.len;
     c.pitS = ps; c.inPit = !T.model && c.off > T.halfW && ps > PIT.s0 && ps < PIT.s1; c.inLane = c.inPit && c.off > T.halfW + T.kerbW + 1 && ps > PIT.s0 + 45 && ps < PIT.s1 - 35;
     c.surface = a < T.halfW || c.inPit ? 'track' : a < T.halfW + T.kerbW ? 'kerb' : 'grass';
+    // the pit wall: a barrier between the track and the lane, open at both ends
+    if (!T.model && ps > PIT.s0 + 70 && ps < PIT.s1 - 60) {
+      const wo = T.halfW + T.kerbW + 0.45, gap = c.off - wo;
+      if (Math.abs(gap) >= 1.05) c.pitSide = gap > 0 ? 1 : -1;
+      else {
+        const sd = c.pitSide || (gap > 0 ? 1 : -1), push = sd * 1.05 - gap, nx = T.nx[bi], nz = T.nz[bi];
+        c.x += nx * push; c.z += nz * push; c.off += push;
+        const vn = -(c.vx * nx + c.vz * nz) * sd;
+        if (vn > 0) { c.vx += nx * sd * vn * 1.3; c.vz += nz * sd * vn * 1.3; c.wallHit = Math.max(c.wallHit || 0, vn); c.dmg = Math.min(1, (c.dmg || 0) + Math.max(0, vn - 3) * 0.012); }
+      }
+    } else c.pitSide = 0;
     c.wrongWay = c.vx * T.tx[bi] + c.vz * T.tz[bi] < -4;
     // barrier
     const lim = T.wall - 1.1;
@@ -719,12 +732,12 @@ const Sim = (() => {
     // pitting: a rival with worn tyres or a damaged car turns into the lane, holds the limit, stops in its own box, then rejoins
     const ai = c.ai; let pitCap = 0;
     if (ai && R.phase === 'race' && !c.finished) {
-      if (!ai.box && !T.model && (c.wear > 0.62 || c.dmg > 0.4) && R.laps - c.lapsDone > 1 && (c.pitS < PIT.s0 - 170 || c.pitS > PIT.s1)) ai.box = 1;   // decided well before the entry, never beside it
+      if (!ai.box && !T.model && (c.wear > 0.62 || c.dmg > 0.4) && R.laps - c.lapsDone > 1 && (c.pitS < PIT.s0 - 750 || c.pitS > PIT.s1)) ai.box = 1;   // decided well before the entry, never beside it
       if (ai.box) {
         let pj = j * T.ds; if (pj > T.len / 2) pj -= T.len;
         const ps = c.pitS, laneC = (T.halfW + T.kerbW + 1 + T.wall - 0.5) / 2, mine = PIT.b0 + (c.slot % 6 + 0.5) * (PIT.b1 - PIT.b0) / 6;
         if (pj > PIT.s0 - 40 && pj < PIT.s1 - 30) off = pj < PIT.s0 ? T.halfW - 1.2 : pj < PIT.s0 + 40 ? laneC * 0.8 : laneC + (ai.box === 1 && Math.abs(pj - mine) < 14 ? 1.3 : 0);
-        if (ps > PIT.s0 - 150 && ps < PIT.s1 - 35) {
+        if (ps > PIT.s0 - 720 && ps < PIT.s1 - 35) {
           pitCap = ps < PIT.s0 + 30 ? Math.max(PIT.limit - 1, Math.sqrt(2 * 7 * Math.max(0, PIT.s0 + 30 - ps)) + PIT.limit - 1) : PIT.limit - 1;
           if (ai.box === 1) { pitCap = Math.min(pitCap, Math.sqrt(2 * 5 * Math.max(0, mine - ps)) + 0.2); if (c.inLane && ps > mine - 2.5 && sp < 0.8) { ai.box = 2; c.pit = 2.6 + 2.4 * Math.max(c.wear, c.dmg); } }
         }
@@ -798,9 +811,15 @@ const Sim = (() => {
       c.wear = Math.min(1, c.wear + (c.speed / 40000 + Math.max(0, c.slipR - 0.08) * c.speed / 9000) * dt * (c.wearK || 1));
       if (c.inLane && !c.auto) {                                        // pit limiter, and service once stopped in a box
         if (c.speed > PIT.limit) u = { steer: u.steer, throttle: 0, brake: Math.max(u.brake || 0, c.speed > PIT.limit + 4 ? 0.7 : 0.25), hand: false, rate: u.rate };
-        if (!c.served && c.speed < 0.8 && c.pitS > PIT.b0 && c.pitS < PIT.b1) { c.served = true; c.pit = 2.6 + 2.4 * Math.max(c.wear, c.dmg); }
+        if (!c.served && c.pitS > PIT.b0 && c.pitS < PIT.b1 - 20) { c.served = true; c.pitDur = c.pit = 3.2 + 1.6 * Math.max(c.wear, c.dmg); c.pitFrom = c.pitS; }      // no need to stop: the crew takes over as you reach the boxes
       } else if (!c.inPit) c.served = false;
-      if (c.pit > 0) {                                                  // pit stop: held still while the crew fits tyres and repairs the car
+      if (c.pit > 0 && c.pitDur) {                                      // the player's stop: the car is carried down the lane past the boxes while the work is done
+        c.pit -= dt; const f = clamp(1 - c.pit / c.pitDur, 0, 1), ps = c.pitFrom + (PIT.b1 - c.pitFrom) * f * f * (3 - 2 * f), laneC = (T.halfW + T.kerbW + 1 + T.wall - 0.5) / 2;
+        const fi = ((ps / T.ds) % T.n + T.n) % T.n, j = Math.floor(fi), j2 = (j + 1) % T.n, fr = fi - j, v = c.pit > 0 ? (PIT.b1 - c.pitFrom) / c.pitDur * 6 * f * (1 - f) : PIT.limit - 1.5;
+        c.x = T.x[j] + (T.x[j2] - T.x[j]) * fr + T.nx[j] * laneC; c.z = T.z[j] + (T.z[j2] - T.z[j]) * fr + T.nz[j] * laneC; c.th = T.th[j]; c.om = 0; c.vx = T.tx[j] * v; c.vz = T.tz[j] * v;
+        u = { steer: 0, throttle: 0, brake: 0, hand: false, rate: 4 };
+        if (c.pit <= 0) { c.pit = 0; c.pitDur = 0; c.wear = 0; c.dmg = 0; }
+      } else if (c.pit > 0) {                                           // a rival's stop: held still while the crew fits tyres and repairs the car
         u = { steer: 0, throttle: 0, brake: c.speed > 1 ? 1 : 0, hand: true };            // held on the handbrake; the brake pedal alone would select reverse
         if (c.speed < 1) { c.vx = c.vz = c.om = 0; c.pit -= dt; if (c.pit <= 0) { c.pit = 0; c.wear = 0; c.dmg = 0; } }
       }
@@ -1221,7 +1240,9 @@ const Sim = (() => {
     const paint = c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
     const white = paint(0xecebe4), yellow = paint(0xffcf33);
     ribbon(lane0 - 0.3, lane0 - 0.12, 0.08, 0.08, 4, white, inS(P.s0 + 45, P.s1 - 35));                    // the line between track and lane
-    ribbon(lane0 - 1.0, lane0 - 0.3, 0.085, 0.085, 4, paint(0x3a3e46), inS(P.s0 + 70, P.s1 - 60));          // painted island between track and lane
+    const pw = new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.8, side: THREE.DoubleSide }), pwIn = inS(P.s0 + 70, P.s1 - 60);            // the pit wall
+    for (const o of [lane0 - 0.7, lane0 - 0.4]) { const w = ribbon(o, o, 1.0, 0, 4, pw, pwIn); w.castShadow = true; }
+    ribbon(lane0 - 0.7, lane0 - 0.4, 1.0, 1.0, 4, pw, pwIn); ribbon(lane0 - 0.72, lane0 - 0.38, 0.32, 0.32, 4, paint(0xe8412c), pwIn);
     for (const e of [P.s0 + 45, P.s1 - 35]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.4, lane1 - lane0), yellow); m.rotation.x = -Math.PI / 2; m.rotation.z = -T.th[at(e)]; m.position.copy(along(at(e), (lane0 + lane1) / 2, 0.1)); world.add(m); }
     const n = 6, step = (P.b1 - P.b0) / n, mid = (lane0 + lane1) / 2 + 0.6;
     for (let k = 0; k <= n; k++) { const j = at(P.b0 + k * step), m = new THREE.Mesh(new THREE.PlaneGeometry(0.16, lane1 - mid + 1.6), k % 1 ? white : white); m.rotation.x = -Math.PI / 2; m.rotation.z = -T.th[j]; m.position.copy(along(j, (mid - 1.6 + lane1) / 2, 0.1)); world.add(m); }
@@ -1863,7 +1884,7 @@ const Sim = (() => {
     if (field && pos !== q.pos) { q.hold += dt; if (q.hold > 1.6) { say(pos < q.pos ? (pos === 1 ? 'You lead the race. P 1.' : 'Good move. P ' + pos + '.') : 'Lost a place. P ' + pos + '.'); q.pos = pos; q.hold = 0; } } else q.hold = 0;
     if (!q.tyres && p.wear > 0.32) { q.tyres = true; say('Tyres are going off. Box when you can.'); }
     if (!q.dmg && p.dmg > 0.25) { q.dmg = true; say('We see damage on the car. Pit to repair it.'); }
-    if (p.inLane && !q.lane) { q.lane = true; say('Pit limiter on. Stop in a box.', true); } else if (!p.inPit) q.lane = false;
+    if (p.inLane && !q.lane) { q.lane = true; say('Pit limiter on. Keep it straight, we will take it from here.', true); } else if (!p.inPit) q.lane = false;
     if (p.pit > 0 && !q.fin) { q.fin = true; q.tyres = q.dmg = false; say('In the box. Fresh tyres going on.', true); } else if (p.pit <= 0) q.fin = false;
   }
   // Each car's engine: cylinders and rev range set the pitch, the three levels set its character
@@ -2398,8 +2419,9 @@ const Sim = (() => {
     $('bestlap').textContent = fmt(best);
     $('driftTotal').textContent = p.driftPts.toLocaleString('en-US'); $('driftTotal').parentNode.hidden = raceMode !== 2;
     const rushEl = $('rush'); rushEl.style.opacity = mode === 'run' && !lookBack ? (clamp((kmh - 170) / 190, 0, 1) * 0.5).toFixed(2) : '0'; rushEl.style.transform = 'rotate(' + ((performance.now() / 40) % 3.1).toFixed(2) + 'deg)';
-    $('wearLine').innerHTML = 'Tyres <b>' + Math.round((1 - p.wear) * 100) + '%</b> · Damage <b>' + Math.round(p.dmg * 100) + '%</b>' + ((p.wear > 0.3 || p.dmg > 0.25) && p.pit <= 0 ? ' · pit lane is beside the start straight' : '');
-    const tag = $('tag'); tag.textContent = p.pit > 0 ? 'Pit stop ' + Math.ceil(p.pit) + 's' : p.inLane ? (p.served ? 'Pit lane · limiter on' : 'Pit lane · stop in a box') : p.helped > 0 ? 'Braking for you' : p.manual && p.limiter ? 'Shift up' : p.tow > 0.35 ? 'Slipstream' : ''; tag.style.color = p.manual && p.limiter && !(p.helped > 0) ? 'var(--kerb)' : '';
+    $('wearLine').innerHTML = 'Tyres <b>' + Math.round((1 - p.wear) * 100) + '%</b> · Damage <b>' + Math.round(p.dmg * 100) + '%</b>' + ((p.wear > 0.3 || p.dmg > 0.25) && p.pit <= 0 ? ' · pit lane is on the right before the start line' : '');
+    $('pitFade').style.opacity = mode === 'run' && p.pitDur ? clamp(Math.min((p.pitDur - p.pit) / 0.4, p.pit / 0.5), 0, 1).toFixed(2) : '0';
+    const tag = $('tag'); tag.textContent = p.pit > 0 ? 'Pit stop ' + Math.ceil(p.pit) + 's' : p.inLane ? 'Pit lane · limiter on' : p.helped > 0 ? 'Braking for you' : p.manual && p.limiter ? 'Shift up' : p.tow > 0.35 ? 'Slipstream' : ''; tag.style.color = p.manual && p.limiter && !(p.helped > 0) ? 'var(--kerb)' : '';
     const dr = $('drift');
     if (raceMode !== 2) dr.className = '';
     else if (p.combo > 15) { dr.className = 'on live'; $('driftLabel').textContent = 'Drift  ' + Math.round(p.slipR * 57.3) + '\u00b0'; $('driftPts').textContent = Math.round(p.combo).toLocaleString('en-US'); }
