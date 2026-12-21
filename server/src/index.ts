@@ -2,7 +2,7 @@
 // One KV entry per board holds the top rows as JSON.
 
 const TRACKS: Record<string, number> = { ridge: 50000, carousel: 40000, harbour: 25000, mountain: 50000, speedway: 45000, parkway: 60000, drift: 20000 }; // fastest lap accepted, ms
-const CARS = ["m3", "zupra", "gt3rs", "f226", "snake", "jesco", "eonr", "evia", "terzo", "tachion", "eone", "sp3", "avent", "sf26", "r26", "amr26", "af1", "vantage", "mclf1", "senna", "venom", "tuatara", "chiron", "zonda", "m4", "u9", "speirling", "rb22"];
+const CARS = ["m3", "zupra", "gt3rs", "f226", "snake", "jesco", "eonr", "evia", "terzo", "tachion", "eone", "sp3", "avent", "sf26", "r26", "amr26", "af1", "vantage", "mclf1", "senna", "venom", "tuatara", "chiron", "zonda", "m4", "u9", "speirling", "rb22", "rb22x"];
 const ORIGINS = ["https://david-uka.github.io", "http://localhost:8765", "http://127.0.0.1:8765"];
 const KEEP = 50;
 const SLOWEST = 15 * 60 * 1000;

@@ -7,7 +7,7 @@
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon.png">
 <meta name="theme-color" content="#101216">
-<meta name="claude:search" content="Apex Hour is a 3D racing game that runs in the browser. You pick one of twenty-eight cars in five classes (sports, muscle, hyper, electric and formula), its paint, one of three tracks (a hilly circuit, a circuit with banked corners and a banked high-speed oval), the laps, how fast the rivals are and whether they drive the same car or a mixed grid, automatic or manual gears and an optional brake assist, then race five computer rivals with a game controller or the keyboard. It has tyre grip, weight transfer, drifting with drift points, slipstreaming, kerbs, gravel traps and barriers, a chase camera, speedometer, lap timer and minimap, and an opening screen where the field races on its own. A driving game, racer or track racing game.">
+<meta name="claude:search" content="Apex Hour is a 3D racing game that runs in the browser. You pick one of twenty-nine cars in five classes (sports, muscle, hyper, electric and formula), its paint, one of three tracks (a hilly circuit, a circuit with banked corners and a banked high-speed oval), the laps, how fast the rivals are and whether they drive the same car or a mixed grid, automatic or manual gears and an optional brake assist, then race five computer rivals with a game controller or the keyboard. It has tyre grip, weight transfer, drifting with drift points, slipstreaming, kerbs, gravel traps and barriers, a chase camera, speedometer, lap timer and minimap, and an opening screen where the field races on its own. A driving game, racer or track racing game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;900&family=Saira:wght@400;600&display=swap" rel="stylesheet">
@@ -515,12 +515,14 @@ const Sim = (() => {
       blurb: 'Tiny single seater with fans that suck it to the road. Corners like nothing else here.' },
     { id: 'rb22', name: 'Rad Bull RB22', cls: 'Formula car', hp: 1000, nm: 800, kg: 770, top: 350, awd: false, down: 3.40, grip: 1.25, rear: 1.10, slide: 0.24, steer: 1.08, body: 'proto',
       blurb: 'The newest Grand Prix car from the energy drink team.' },
+    { id: 'rb22x', name: 'Rad Bull RB22 Vmax', cls: 'Modified Formula car', hp: 2100, nm: 1500, kg: 760, top: 516, awd: false, down: 2.70, grip: 1.25, rear: 1.12, slide: 0.24, steer: 1.06, body: 'proto',
+      blurb: 'The RB22 with the limits taken off: more than double the power and low-drag wings. Built to reach 500 km/h.' },
   ];
-  const CAT = { senna: 'Hyper', venom: 'Hyper', tuatara: 'Hyper', chiron: 'Hyper', zonda: 'Hyper', m4: 'Sports', u9: 'Electric', speirling: 'Electric', rb22: 'Formula', gt3rs: 'Sports', f226: 'Formula', amr26: 'Formula', af1: 'Formula', vantage: 'Sports', mclf1: 'Hyper', sp3: 'Hyper', avent: 'Hyper', sf26: 'Formula', r26: 'Formula', m3: 'Sports', zupra: 'Sports', snake: 'Muscle', jesco: 'Hyper', eonr: 'Hyper', evia: 'Electric', terzo: 'Electric', tachion: 'Electric', eone: 'Electric' };
+  const CAT = { rb22x: 'Formula', senna: 'Hyper', venom: 'Hyper', tuatara: 'Hyper', chiron: 'Hyper', zonda: 'Hyper', m4: 'Sports', u9: 'Electric', speirling: 'Electric', rb22: 'Formula', gt3rs: 'Sports', f226: 'Formula', amr26: 'Formula', af1: 'Formula', vantage: 'Sports', mclf1: 'Hyper', sp3: 'Hyper', avent: 'Hyper', sf26: 'Formula', r26: 'Formula', m3: 'Sports', zupra: 'Sports', snake: 'Muscle', jesco: 'Hyper', eonr: 'Hyper', evia: 'Electric', terzo: 'Electric', tachion: 'Electric', eone: 'Electric' };
   for (const sp of SPECS) {
     sp.cat = CAT[sp.id];
     // launch = how well it puts power down from rest (engine over the driven wheels, wide slicks); stop = brake strength against a road car
-    const tune = { senna: [1.25, 1.4], venom: [1.25, 1.15], tuatara: [1.25, 1.15], chiron: [1.1, 1.15], zonda: [1.2, 1.15], m4: [1.1, 1], speirling: [1.4, 3.0], rb22: [1.15, 3.4], gt3rs: [1.2, 1.3], f226: [1.15, 3.4], jesco: [1.25, 1.15], sp3: [1.3, 1.15], zupra: [1.12, 1], m3: [1.1, 1], snake: [1.05, 1], avent: [1.1, 1.15], sf26: [1.15, 3.4], r26: [1.15, 3.4], amr26: [1.15, 3.4], af1: [1.15, 3.3], vantage: [1.2, 1.5], mclf1: [1.2, 1.1] }[sp.id] || [1, 1.1];
+    const tune = { senna: [1.25, 1.4], venom: [1.25, 1.15], tuatara: [1.25, 1.15], chiron: [1.1, 1.15], zonda: [1.2, 1.15], m4: [1.1, 1], speirling: [1.4, 3.0], rb22: [1.15, 3.4], rb22x: [1.2, 3.6], gt3rs: [1.2, 1.3], f226: [1.15, 3.4], jesco: [1.25, 1.15], sp3: [1.3, 1.15], zupra: [1.12, 1], m3: [1.1, 1], snake: [1.05, 1], avent: [1.1, 1.15], sf26: [1.15, 3.4], r26: [1.15, 3.4], amr26: [1.15, 3.4], af1: [1.15, 3.3], vantage: [1.2, 1.5], mclf1: [1.2, 1.1] }[sp.id] || [1, 1.1];
     sp.launch = tune[0]; sp.stop = tune[1];
     sp.mass = sp.kg; sp.power = sp.hp * 745.7 * (sp.cat === 'Formula' ? 0.95 : 0.88); sp.fmax = sp.nm * 20;
     sp.drag = sp.power / Math.pow(sp.top * 1.07 / 3.6, 3);          // a little in hand, so the car really gets to its top speed
@@ -1424,6 +1426,7 @@ const Sim = (() => {
     u9:      { file: '2024_byd_yangwang_u9.glb', length: 4.97 },
     speirling: { file: '2026_mcmurtry_speirling.glb', length: 3.45 },
     rb22:    { file: '2026_redbull_rb22.glb', length: 5.5 },
+    rb22x:   { file: '2026_redbull_rb22.glb', length: 5.5 },
     eone:    { file: 'tushek_aeon_e.glb', length: 4.6, paint: ['carpaint', 'carpaint_custom01', 'carpaint_custom02', 'carpaint_custom03'] },
   };
   function prepModel(src, cfg, id) {
@@ -1534,9 +1537,9 @@ const Sim = (() => {
   }
   const spinV = new THREE.Vector3(), steerQ = new THREE.Quaternion();
   // a driver for each car: helmet, visor and shoulders, sat where the seat is (forward, up, left of the car's centre)
-  const SEATS = { m3: [-0.15, 0.94, 0.38], zupra: [-0.45, 0.94, 0.36], gt3rs: [-0.2, 0.98, 0.36], snake: [-0.35, 1.08, 0.38], jesco: [0.25, 0.9, 0.33], eonr: [0.25, 0.88, 0.33], evia: [0.3, 0.86, 0.3],
+  const SEATS = { m3: [0.2, 0.94, 0.38], zupra: [-0.45, 0.94, 0.36], gt3rs: [-0.2, 0.98, 0.36], snake: [-0.35, 1.08, 0.38], jesco: [0.25, 0.9, 0.33], eonr: [0.25, 0.88, 0.33], evia: [0.3, 0.86, 0.3],
                   terzo: [0.3, 0.86, 0.32], tachion: [0.5, 0.82, 0], eone: [0.25, 0.88, 0.33], sp3: [0.1, 0.9, 0.35], avent: [0.15, 0.92, 0.38], vantage: [-0.25, 0.92, 0.36], mclf1: [0.35, 0.88, 0],
-                  sf26: [0.05, 0.8, 0, 1], r26: [0.05, 0.8, 0, 1], amr26: [0.05, 0.8, 0, 1], af1: [0.05, 0.8, 0, 1], f226: [0.05, 0.8, 0, 1], rb22: [0.05, 0.8, 0, 1], speirling: [0, 0.8, 0, 1],
+                  sf26: [0.05, 0.8, 0, 1], r26: [0.05, 0.8, 0, 1], amr26: [0.05, 0.8, 0, 1], af1: [0.05, 0.8, 0, 1], f226: [0.05, 0.8, 0, 1], rb22: [0.05, 0.8, 0, 1], rb22x: [0.05, 0.8, 0, 1], speirling: [0, 0.8, 0, 1],
                   senna: [0.15, 0.9, 0.35], venom: [0.15, 0.9, 0.35], tuatara: [0.15, 0.9, 0.35], chiron: [0.1, 0.94, 0.36], zonda: [0.15, 0.9, 0.34], m4: [-0.2, 1.0, 0.37], u9: [0.1, 0.95, 0.37] };   // a fourth value marks the lying-back pose
   const helmetG = new THREE.SphereGeometry(0.135, 14, 10), visorG = new THREE.BoxGeometry(0.1, 0.075, 0.2), torsoG = new THREE.BoxGeometry(0.26, 0.42, 0.42);
   const suitM = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.8 }), visorM = new THREE.MeshStandardMaterial({ color: 0x0c0d10, roughness: 0.15, metalness: 0.4 });
@@ -1774,7 +1777,7 @@ const Sim = (() => {
   // ------------------------------------------------------------ sound
   let ac = null, bus = null, muted = false, eng = null;
   // things the player sets once and keeps: sound levels, units, controller feel
-  const prefs = { vol: 8, music: 5, voice: 1, units: 0, sens: 1, rumble: 1, cam: 0 };
+  const prefs = { vol: 8, music: 5, voice: 1, tv: 1, units: 0, sens: 1, rumble: 1, cam: 0 };
   try { const o = JSON.parse(localStorage.getItem('apexhour-prefs') || 'null'); if (o) for (const k in prefs) if (Number.isFinite(o[k])) prefs[k] = o[k]; } catch (e) {}
   const savePrefs = () => { try { localStorage.setItem('apexhour-prefs', JSON.stringify(prefs)); } catch (e) {} };
 
@@ -1808,13 +1811,36 @@ const Sim = (() => {
 
   // ---- race engineer: short spoken calls, using the voice built into the browser
   let voice = null, radio = null;
-  function say(text, urgent) {
+  let tvVoice = null;
+  function say(text, urgent, tv) {
     try {
-      const sy = window.speechSynthesis; if (!prefs.voice || !prefs.vol || !sy || muted) return;
+      const sy = window.speechSynthesis; if (!(tv ? prefs.tv : prefs.voice) || !prefs.vol || !sy || muted) return;
       if (sy.speaking && !urgent) return; if (urgent) sy.cancel();
       if (!voice) { const vs = sy.getVoices(); voice = vs.find(v => /en-GB/i.test(v.lang) && /Daniel|Male|UK/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang)) || null; }
-      const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice; u.rate = 1.12; u.pitch = 0.95; u.volume = Math.min(1, prefs.vol / 10 + 0.1); sy.speak(u);
+      if (!tvVoice) { const vs = sy.getVoices(); tvVoice = vs.find(v => /en-US/i.test(v.lang) && v !== voice && /Samantha|Alex|Google US|Aria|Jenny|Guy/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang) && v !== voice) || voice; }
+      const u = new SpeechSynthesisUtterance(text); if (tv ? tvVoice : voice) u.voice = tv ? tvVoice : voice; u.rate = tv ? 1.22 : 1.12; u.pitch = tv ? 1.15 : 0.95; u.volume = Math.min(1, prefs.vol / 10 + 0.1); sy.speak(u);
     } catch (e) {}
+  }
+  // The commentator follows the whole field: the start, the lead, the podium places, pit stops, crashes, fastest laps and the finish.
+  let booth = null;
+  function commentator(dt) {
+    if (R.cars.length < 2 || !prefs.tv) return;
+    const ord = Sim.order(), who = c => c === R.player ? (c.name === 'You' ? (lbName || 'the red car') : c.name) : c.name, lead = ord[0];
+    if (!booth || booth.r !== R.cars) booth = { r: R.cars, go: false, lead: null, hold: 0, top: [], topHold: 0, wait: 0, pit: new Map(), dmg: new Map(), best: 0, lapCall: -1, done: false };
+    const q = booth; q.wait -= dt;
+    const call = (text, urgent) => { if (q.wait > 0 && !urgent) return false; say(text, false, true); q.wait = 3.2; return true; };
+    if (R.phase === 'countdown') return;
+    if (!q.go) { q.go = true; q.lead = lead; q.top = ord.slice(0, 3); q.wait = 2.5; say('Lights out, and away we go at ' + T.name + '!', false, true); return; }
+    if (lead.finished) { if (!q.done) { q.done = true; say(who(lead) + ' wins at ' + T.name + '! ' + (ord[1] ? who(ord[1]) + ' second' : '') + (ord[2] ? ', ' + who(ord[2]) + ' third.' : '.'), true, true); } return; }
+    for (const c of R.cars) {
+      const was = q.pit.get(c) || 0; if (c.pit > 0 && !was) call(who(c) + ' is in the pits, P ' + (ord.indexOf(c) + 1) + ' on the road.'); q.pit.set(c, c.pit > 0 ? 1 : 0);
+      const d0 = q.dmg.get(c) || 0; if (c.dmg > d0 + 0.18) call(who(c) + ' has hit something hard. That car is damaged.'); if (c.dmg > d0 + 0.18 || c.dmg < d0) q.dmg.set(c, c.dmg);
+      if (c.best && (!q.best || c.best < q.best - 0.001)) { const first = !q.best; q.best = c.best; if (!first && c.lapsDone > 1) call('Fastest lap of the race for ' + who(c) + ', ' + spoken(c.best) + '.'); }
+    }
+    if (lead !== q.lead) { q.hold += dt; if (q.hold > 1.2) { if (call(who(lead) + ' takes the lead!', true)) { q.lead = lead; q.top = ord.slice(0, 3); } q.hold = 0; } } else q.hold = 0;
+    if (ord[1] !== q.top[1] || ord[2] !== q.top[2]) { q.topHold += dt; if (q.topHold > 1.5) { const k = ord[1] !== q.top[1] ? 1 : 2; if (call(who(ord[k]) + ' is up to P ' + (k + 1) + '.')) q.top = ord.slice(0, 3); q.topHold = 0; } } else q.topHold = 0;
+    const left = R.laps - lead.lapsDone;
+    if (lead.lapsDone !== q.lapCall && lead.lapsDone >= 1) { q.lapCall = lead.lapsDone; if (left === 2) call('Two laps to go. ' + who(lead) + ' leads from ' + who(ord[1]) + '.'); else if (left === 1) call(who(lead) + ' starts the final lap in front.', true); else if (lead.lapsDone % 2 === 0) call('Lap ' + (lead.lapsDone + 1) + ' of ' + R.laps + '. ' + who(lead) + ' leads, ' + who(ord[1]) + ' second, ' + (ord[2] ? who(ord[2]) + ' third.' : '')); }
   }
   const spoken = t => { const m = Math.floor(t / 60), sec = t - m * 60; return (m ? m + ' minute' + (m > 1 ? 's ' : ' ') : '') + sec.toFixed(1); };
   function engineer(dt) {
@@ -1863,6 +1889,7 @@ const Sim = (() => {
     zonda:   { cyl: 12, idle: 1000, red: 8000,  main: 0.9, sub: 0.3,  top: 0.75, wave: 'sawtooth', bright: 1.5, pops: 0.9 },
     m4:      { cyl: 6,  idle: 900,  red: 7300,  main: 0.9, sub: 0.6,  top: 0.25, wave: 'sawtooth', bright: 1.05, pops: 0.9 },
     rb22:    { cyl: 6,  idle: 4000, red: 12000, main: 1.0, sub: 0.2,  top: 0.6,  wave: 'square',   bright: 1.7, pops: 0.5 },
+    rb22x:   { cyl: 10, idle: 4500, red: 15000, main: 1.0, sub: 0.25, top: 0.7,  wave: 'sawtooth', bright: 1.9, pops: 0.9, loud: 1.8 },
     u9:      { ev: 1, whine: 14 }, speirling: { ev: 1, whine: 22 },
     evia:    { ev: 1, whine: 16 }, terzo: { ev: 1, whine: 13 }, tachion: { ev: 1, whine: 18 }, eone: { ev: 1, whine: 12 },
   };
@@ -1871,12 +1898,15 @@ const Sim = (() => {
       if (!ac) {
         const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
         ac = new A(); bus = ac.createGain(); bus.gain.value = prefs.vol / 10; bus.connect(ac.destination);
-        const f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'lowpass'; g.gain.value = 0; f.connect(g); g.connect(bus);
+        const f = ac.createBiquadFilter(), g = ac.createGain(), drive = ac.createWaveShaper(); f.type = 'lowpass'; g.gain.value = 0;
+        const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(3.2 * x); }      // overdrive: the rasp of a hard-worked engine
+        drive.curve = curve; drive.oversample = '2x'; f.connect(drive); drive.connect(g); g.connect(bus);
         const osc = () => { const o = ac.createOscillator(), og = ac.createGain(); og.gain.value = 0; o.connect(og); og.connect(f); o.start(); return { o, g: og }; };
         const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), ch = buf.getChannelData(0);
         for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
         const mk = (type, freq, q) => { const s = ac.createBufferSource(), bf = ac.createBiquadFilter(), bg = ac.createGain(); s.buffer = buf; s.loop = true; bf.type = type; bf.frequency.value = freq; bf.Q.value = q; bg.gain.value = 0; s.connect(bf); bf.connect(bg); bg.connect(bus); s.start(); return bg; };
-        eng = { main: osc(), sub: osc(), top: osc(), f, g, buf, voice: '', squeal: mk('bandpass', 1500, 4), rumble: mk('lowpass', 260, 0.7), wind: mk('highpass', 900, 0.5) };
+        const near = (() => { const o = ac.createOscillator(), lp = ac.createBiquadFilter(), og = ac.createGain(); o.type = 'sawtooth'; lp.type = 'lowpass'; lp.frequency.value = 1400; og.gain.value = 0; o.connect(lp); lp.connect(og); og.connect(bus); o.start(); return { o, g: og }; })();
+        eng = { near, roar: mk('bandpass', 260, 0.9), main: osc(), sub: osc(), top: osc(), f, g, buf, voice: '', squeal: mk('bandpass', 1500, 4), rumble: mk('lowpass', 260, 0.7), wind: mk('highpass', 900, 0.5) };
       }
       if (ac.state === 'suspended') { const r = ac.resume(); if (r && r.catch) r.catch(() => {}); }
     } catch (e) {}
@@ -2012,8 +2042,8 @@ const Sim = (() => {
   function showBest() { $('bestnote').textContent = best ? 'Your best lap on ' + T.name + ' is ' + fmt(best) + '.' : ''; }
   function show(which) { for (const k of ['menu', 'pause', 'results']) ui[k].hidden = k !== which; $('title').hidden = which !== 'title'; ui.hud.hidden = which === 'menu' || which === 'title'; $('touch').hidden = !(touchUI && which === null); }
   // garage setup
-  const PAINTS = ['#e8412c', '#ffcf33', '#1fa3ff', '#f4efe6', '#17c47a', '#17181c'];
-  const PAINT_NAMES = ['Kerb red', 'Signal yellow', 'Sky blue', 'Chalk white', 'Paddock green', 'Tarmac black'];
+  const PAINTS = ['#e8412c', '#ffcf33', '#1fa3ff', '#f4efe6', '#17c47a', '#17181c', '#ff7a1a', '#7b3fe4', '#ff4fa3', '#b9bec6', '#14275a', '#0f4d2e', '#c9a227', '#19c3c9', '#7a1026', '#9be21f'];
+  const PAINT_NAMES = ['Kerb red', 'Signal yellow', 'Sky blue', 'Chalk white', 'Paddock green', 'Tarmac black', 'Papaya orange', 'Night purple', 'Hot pink', 'Silver', 'Midnight blue', 'Racing green', 'Gold', 'Turquoise', 'Burgundy', 'Lime'];
   const LAPS = [3, 5, 8], DIFF = [['Easy', -0.07], ['Normal', 0], ['Hard', 0.03]];
   const CATS = ['All', 'Sports', 'Muscle', 'Hyper', 'Electric', 'Formula'];
   const GRIDS = [['Same', 'same'], ['Class', 'class'], ['Mixed', 'all']];
@@ -2217,7 +2247,7 @@ const Sim = (() => {
   // ------------------------------------------------------------ settings
   const LEVELS = ['Off', '20%', '40%', '60%', '80%', '100%'];
   const SET = [
-    ['Sound volume', 'vol', LEVELS, 2], ['Music', 'music', LEVELS, 2], ['Race engineer voice', 'voice', ['Off', 'On'], 1],
+    ['Sound volume', 'vol', LEVELS, 2], ['Music', 'music', LEVELS, 2], ['Race engineer voice', 'voice', ['Off', 'On'], 1], ['Commentary', 'tv', ['Off', 'On'], 1],
     ['Speed shown in', 'units', ['km/h', 'mph'], 1], ['Camera', 'cam', ['Chase', 'Far chase', 'Cockpit'], 1],
     ['Steering stick', 'sens', ['Gentle', 'Normal', 'Sharp'], 1], ['Controller vibration', 'rumble', ['Off', 'On'], 1],
   ];
@@ -2533,13 +2563,15 @@ const Sim = (() => {
         const f = 180 + c.speed * V.whine;                             // electric: a rising whine with the speed
         eng.main.o.frequency.setTargetAtTime(f, now, 0.05); eng.top.o.frequency.setTargetAtTime(f * 2.01, now, 0.05);
         eng.f.frequency.setTargetAtTime(6000, now, 0.05);
-        eng.g.gain.setTargetAtTime(on ? 0.012 + c.throttle * 0.03 + Math.min(0.02, c.speed * 0.0002) : 0, now, 0.08);
+        eng.g.gain.setTargetAtTime(on ? 0.03 + c.throttle * 0.07 + Math.min(0.05, c.speed * 0.0005) : 0, now, 0.08); eng.roar.gain.setTargetAtTime(0, now, 0.1);
       } else {
         const rpm = V.idle + rv * (V.red - V.idle), f = rpm / 60 * V.cyl / 2 * (1 + (snd.wob = (snd.wob || 0) * 0.9 + rnd(-0.004, 0.004)));
         eng.main.o.frequency.setTargetAtTime(f, now, 0.03); eng.sub.o.frequency.setTargetAtTime(f * 0.5, now, 0.03); eng.top.o.frequency.setTargetAtTime(f * 2, now, 0.03);
         eng.f.frequency.setTargetAtTime((420 + rv * 2400 + c.throttle * 1300) * V.bright, now, 0.05);
         snd.cut = Math.max(0, snd.cut - dt);
-        eng.g.gain.setTargetAtTime(on ? (snd.cut > 0 ? 0.008 : 0.03 + c.throttle * 0.05) : 0, now, snd.cut > 0 ? 0.01 : 0.05);
+        const loud = V.loud || (V.cyl >= 12 ? 1.35 : V.cyl >= 8 ? 1.4 : V.idle > 3000 ? 1.5 : 1);                 // big engines and race cars are simply louder
+        eng.g.gain.setTargetAtTime(on ? (snd.cut > 0 ? 0.012 : (0.06 + c.throttle * 0.13 + rv * 0.05) * loud) : 0, now, snd.cut > 0 ? 0.01 : 0.05);
+        eng.roar.gain.setTargetAtTime(on && snd.cut <= 0 ? (0.01 + c.throttle * (0.035 + rv * 0.06)) * loud : 0, now, 0.06);          // exhaust roar, strongest flat out at high revs
         if (on && R.phase === 'race') {
           if (gear > snd.gear && c.throttle > 0.3) { snd.cut = 0.07; if (V.pops >= 0.8 && Math.random() < 0.35) pops(1, V.pops * 0.7); }          // upshift: a bang as the power cuts and comes back
           else if (gear < snd.gear && rv > 0.45) pops(1 + Math.floor(rnd(0, 3)), V.pops * 0.8);                     // downshift blip
@@ -2547,6 +2579,10 @@ const Sim = (() => {
         }
       }
       snd.gear = gear; snd.thr += (c.throttle - snd.thr) * Math.min(1, dt * 10);
+      // the nearest rival's engine, rising as it closes and falling as it goes away
+      let nd = 70, nc = null; if (on) for (const o of R.cars) { if (o === c) continue; const d = Math.hypot(o.x - c.x, o.z - c.z); if (d < nd) { nd = d; nc = o; } }
+      if (nc) { const rel = ((nc.vx - c.vx) * (c.x - nc.x) + (nc.vz - c.vz) * (c.z - nc.z)) / Math.max(1, nd); eng.near.o.frequency.setTargetAtTime((90 + nc.speed * 4.2) * (1 + clamp(rel, -40, 40) / 340), now, 0.05); eng.near.g.gain.setTargetAtTime(0.07 * Math.pow(1 - nd / 70, 2), now, 0.08); }
+      else eng.near.g.gain.setTargetAtTime(0, now, 0.1);
       eng.wind.gain.setTargetAtTime(on ? Math.min(0.05, c.speed * c.speed * 0.000006) : 0, now, 0.1);
       const sl = Math.max(c.slipR, c.slipF);
       eng.squeal.gain.setTargetAtTime(on && c.surface !== 'grass' && c.speed > 8 ? clamp((sl - 0.11) * 0.8, 0, 0.11) : 0, now, 0.05);
@@ -2593,7 +2629,7 @@ const Sim = (() => {
     syncCars(mode === 'pause' ? 0 : dt);
     for (let i = 0; i < models.length; i++) if (models[i]) models[i].g.visible = !(mode === 'menu' && page === 'car') || R.cars[i] === R.player;
     updateCamera(dt, now / 1000);
-    feedback(dt); musicTick(); if (mode === 'run') { try { engineer(dt); } catch (e) {} }
+    feedback(dt); musicTick(); if (mode === 'run') { try { engineer(dt); commentator(dt); } catch (e) {} }
     const c = focus || R.player;
     sky.position.copy(camera.position);
     sun.position.set(c.x + SUN.x * 150, c.y + SUN.y * 150, c.z + SUN.z * 150); sun.target.position.set(c.x, c.y, c.z);
