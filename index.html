@@ -130,6 +130,7 @@ tr.me td { color: var(--signal); font-weight: 600; }
 #title::before { top: 0; } #title::after { bottom: 0; }
 #title h1 { font-size: clamp(64px, 13vw, 190px); animation: slam .9s cubic-bezier(.2,.9,.2,1) both; text-shadow: 0 6px 40px rgba(0,0,0,.5); }
 #title p { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: clamp(15px, 1.7vw, 22px); letter-spacing: .3em; text-transform: uppercase; }
+#resumeBtn { align-self: flex-start; font-family: var(--font-display); font-weight: 700; font-size: clamp(15px, 1.7vw, 22px); letter-spacing: .12em; text-transform: uppercase; padding: 14px 22px; border: 0; border-radius: 4px; background: var(--signal); color: #14110f; cursor: pointer; }
 #title .press { color: var(--signal); animation: pulse 1.6s ease-in-out infinite; }
 #title .where { color: var(--dim); animation: slam 1.1s .25s cubic-bezier(.2,.9,.2,1) both; }
 @keyframes slam { from { transform: translateX(-12vw) skewX(-12deg); opacity: 0; } }
@@ -218,7 +219,8 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
 <section id="title">
   <h1>Apex <span>Hour</span></h1>
   <p class="where" id="titleWhere"></p>
-  <p class="press">Press Enter or A to start</p>
+  <button type="button" id="resumeBtn" hidden></button>
+  <p class="press" id="titlePress">Press Enter or A to start</p>
   <p class="where">A David Uka game</p>
 </section>
 
@@ -1997,7 +1999,7 @@ const Sim = (() => {
       else if (k === 'arrowup' || k === 'w') moveRow(-1); else if (k === 'arrowdown' || k === 's') moveRow(1);
     }
     if (e.repeat) return;
-    if (mode === 'title') { if (k !== 'f' && k !== 'm') toGarage(); return; }
+    if (mode === 'title') { if (k === 'enter' && saved) resumeRace(); else if (k !== 'f' && k !== 'm') toGarage(true); return; }
     if (mode === 'replay') { endReplay(); return; }
     if (mode === 'run') { if (k === 'e') Sim.shift(1); if (k === 'q') Sim.shift(-1); }
     if (k === 'backspace' && mode === 'results') toGarage();
@@ -2054,6 +2056,7 @@ const Sim = (() => {
       if (mode === 'menu') { if (L) nudge(-1); if (Rt) nudge(1); if (U) moveRow(-1); if (D) moveRow(1); }
       const e1 = edge(1);
       if (e1 && mode === 'results') toGarage();
+      if (e1 && mode === 'title') toGarage(true);
       if (e1 && mode === 'menu' && page === 'race') setPage('car');
       if (mode === 'menu' && page === 'car') { const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0; if (Math.abs(rx) > 0.15 || Math.abs(ry) > 0.15) { orbit.a += rx * 0.04; orbit.h = clamp(orbit.h - ry * 0.02, 0.05, 1.2); orbit.idle = 0; } }
       const man = R.player.manual && mode === 'run', e3 = edge(3), e5 = edge(5), e4 = edge(4), e8 = edge(8);
@@ -2148,16 +2151,60 @@ const Sim = (() => {
   $('carPrev').addEventListener('click', () => { row = 1; nudge(-1); });
   $('carNext').addEventListener('click', () => { row = 1; nudge(1); });
   let wxPlan = null, quali = null;
-  function toGarage() { champ = null; quali = null; wxPlan = null; setPage('car'); mode = 'menu'; applySetup(); show('menu'); camTh = null; }
+  // ---- checkpoint: the race is saved at the start of every lap, so a refresh or a closed tab does not throw it away
+  const SAVE = 'apexhour-race';
+  let saved = null, pre = null, ckLap = -9, holdT = 0;
+  try { saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (!saved || saved.v !== 1 || !saved.pre || !saved.setup) saved = null; } catch (e) { saved = null; }
+  const dropSave = () => { saved = null; try { localStorage.removeItem(SAVE); } catch (e) {} };
+  const packChamp = c => c ? { round: c.round, pts: c.pts, scored: c.scored, driver: c.driver ? drivers.indexOf(c.driver) : undefined } : null;
+  function writeSave(cars, label) {
+    if (!pre) return;
+    const p = R.player, s = { v: 1, pre, setup: Object.assign({}, setup), track: label || T.name, laps: R.laps };
+    if (cars) { s.t = R.t; s.grip = R.grip; s.wx = wxPlan; s.lap = p.lapsDone + 1; s.pos = Sim.order().indexOf(p) + 1; s.cars = R.cars.map(c => Object.assign({}, c, { spec: undefined })); }
+    try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch (e) {}
+  }
+  function afterRace() {                                            // between sessions: keep what the next one needs, or nothing
+    if (quali && quali.stage === 'done') { pre = { champ: null, quali: JSON.parse(JSON.stringify(quali)) }; writeSave(false); }
+    else if (champ && !champ.driver && champ.round < Sim.TRACKS.length - 1) { pre = { champ: Object.assign(packChamp(champ), { round: champ.round + 1 }), quali: null }; writeSave(false, Sim.TRACKS[champ.round + 1].name); }
+    else dropSave();
+  }
+  function saveLabel(s) {
+    if (s.cars) return s.track + ' · lap ' + Math.min(s.lap, s.laps) + ' of ' + s.laps + (s.cars.length > 1 ? ' · P' + s.pos : '');
+    if (s.pre.champ) return 'Championship round ' + (s.pre.champ.round + 1) + ' · ' + s.track;
+    if (s.pre.quali && s.pre.quali.stage === 'done') return s.track + ' · race from P' + (s.pre.quali.pos + 1);
+    return s.track + ' · from the start';
+  }
+  function resumeRace() {
+    const s = saved; if (!s) return;
+    saved = null; wakeAudio(); loadSetup(s.setup); fitCar();
+    if (gfxLow !== (setup.gfx === 1)) { gfxLow = setup.gfx === 1; applyGfx(); }
+    const pc = s.pre.champ;
+    champ = pc ? { round: pc.round, pts: pc.pts || {}, scored: pc.scored, driver: pc.driver >= 0 ? drivers[pc.driver] : undefined } : null;
+    if (pc && pc.driver >= 0 && !champ.driver) { toGarage(); return; }                 // that career driver has been deleted
+    quali = s.pre.quali || null;
+    startRace();
+    if (!s.cars || s.cars.length !== R.cars.length) return;        // saved before the first lap began: start it again from the grid
+    let swap = false;
+    s.cars.forEach((d, i) => { const c = R.cars[i], sp = Sim.SPECS.find(q => q.id === d.style) || c.spec; if (sp !== c.spec) swap = true; Object.assign(c, d); c.spec = sp; c.style = sp.id; });
+    if (swap) rebuildCars();
+    R.t = s.t; R.grip = s.grip; R.phase = 'race'; ckLap = R.player.lapsDone; holdT = 3; lastCount = 9;
+    if (s.wx) { wxPlan = s.wx; if (wxPlan.on) { weather = 2; applyGfx(); applyWeather(); } }
+    writeSave(true);                                              // starting the race again wrote a fresh save; put the lap back in it
+  }
+  window.addEventListener('beforeunload', e => { if ((mode === 'run' || mode === 'pause') && R.phase === 'race') { e.preventDefault(); e.returnValue = ''; } });
+  function toGarage(keep) { if (keep !== true) dropSave(); champ = null; quali = null; wxPlan = null; setPage('car'); mode = 'menu'; applySetup(); show('menu'); camTh = null; }
   // the opening screen: the field races round on its own while the title is up
   function startTitle() {
     mode = 'title';
     Sim.reset(Object.assign(opts(), { laps: 99, grid: 'same', manual: false, assist: false, autogas: false, solo: false })); syncTrack(); rebuildCars(); Sim.start(); R.t = -0.02;
     R.player.auto = true; R.player.ai = { skill: 0.93, lane: 0 };
     $('titleWhere').textContent = T.name + ' · ' + (T.len / 1000).toFixed(1) + ' km';
+    $('resumeBtn').hidden = !saved;
+    if (saved) { $('resumeBtn').textContent = 'Resume · ' + saveLabel(saved); $('titlePress').textContent = 'Enter or A resumes · any other key opens the garage'; }
     show('title');
   }
-  $('title').addEventListener('click', () => { wakeAudio(); toGarage(); });
+  $('title').addEventListener('click', () => { wakeAudio(); toGarage(true); });
+  $('resumeBtn').addEventListener('click', e => { e.stopPropagation(); if (mode === 'title') resumeRace(); });
 
   // ghost: a see-through car that replays your best lap on this track
   let ghosts = {}, rec = [], recLap = -1, recT = 0, ghostCar = null;
@@ -2217,6 +2264,7 @@ const Sim = (() => {
     if (champ.round < Sim.TRACKS.length - 1) { champ.round++; startRace(); } else if (champ.driver) { toGarage(); crShow(); } else toGarage();
   }
   function startRace() {
+    pre = { champ: packChamp(champ), quali: quali ? JSON.parse(JSON.stringify(quali)) : null }; ckLap = -9; holdT = 0; saved = null;
     const wantQ = setup.quali === 1 && setup.mode === 0 && !champ;
     if (!wantQ) quali = null; else if (!quali || quali.stage === 'used') quali = { stage: 'run' }; else if (quali.stage === 'done') quali.stage = 'grid';
     const o = opts(); if (champ) { o.track = champ.round; o.solo = false; }
@@ -2227,7 +2275,7 @@ const Sim = (() => {
     wakeAudio(); Sim.reset(o); syncTrack(); rebuildCars(); Sim.start(); $('lapTotal').textContent = R.laps; ghostReset();
     mode = 'run'; resultsAt = 0; lastCount = -9; finalCalled = false; camTh = null; lbDone = false; radio = null; for (const c of R.cars) wantModel(c.style, c === R.player);
     $('call').textContent = ''; $('last').textContent = '-'; $('last').className = '';
-    show(null);
+    show(null); writeSave(false);
   }
   // settings that can be changed mid-race from the pause screen; they take effect when you resume
   const PSET = [['pAssist', 'assist', ['Off', 'On', 'On + auto gas']], ['pGear', 'gear', ['Auto', 'Manual']], ['pGfx', 'gfx', ['High', 'Low']]];
@@ -2249,7 +2297,7 @@ const Sim = (() => {
     else if (mode === 'pause') { mode = 'run'; show(null); }
   }
   function confirm() {
-    if (mode === 'title') toGarage();
+    if (mode === 'title') { if (saved) resumeRace(); else toGarage(true); }
     else if (mode === 'menu') { if (page === 'car') setPage('race'); else startRace(); }
     else if (mode === 'results') nextOrAgain();
     else if (mode === 'pause') togglePause();
@@ -2480,6 +2528,7 @@ const Sim = (() => {
       if (n !== lastCount) { lastCount = n; if (n > 0) beep(440, 0.18); }
       call.textContent = ''; return;
     }
+    if (holdT > 0) { lights.hidden = true; call.className = 'small'; call.textContent = 'Race resumes in ' + Math.ceil(holdT); return; }
     if (R.phase === 'race' && R.t < 1.4) {
       if (lastCount !== 9) { lastCount = 9; beep(880, 0.5); }
       lights.hidden = false; lights.className = 'go'; lamps.forEach(l => l.material.color.setHex(0x43ff7a));
@@ -2683,16 +2732,17 @@ const Sim = (() => {
     if (mode === 'run') tapeStep(dt);
     if (mode === 'title') { acc += dt; while (acc >= STEP) { Sim.update(STEP, { steer: 0, throttle: 0, brake: 0 }); acc -= STEP; } }
     if (mode === 'run' || mode === 'results') {
-      acc += dt;
+      if (holdT > 0 && mode === 'run') holdT -= dt; else acc += dt;                // a resumed race is held still for three seconds first
       while (acc >= STEP) { Sim.update(STEP, inp); acc -= STEP; }
       const p = R.player;
+      if (mode === 'run' && R.phase === 'race' && p.lapsDone !== ckLap) { ckLap = p.lapsDone; if (p.lapsDone >= 0 && !p.finished) writeSave(true); }
       if (p.best && (!best || p.best < best)) {
         best = p.best; bests[T.id] = best; try { localStorage.setItem('apexhour-bests', JSON.stringify(bests)); } catch (e) {}
         $('last').className = 'pb'; showBest();
       }
       if (mode === 'run') {
         calls(); drawHud(dt);
-        if (R.phase === 'done') { resultsAt += dt; if (resultsAt > 2.6) { mode = 'results'; fillResults(); show('results'); ui.hud.hidden = true; $('again').focus(); } }
+        if (R.phase === 'done') { resultsAt += dt; if (resultsAt > 2.6) { mode = 'results'; fillResults(); afterRace(); show('results'); ui.hud.hidden = true; $('again').focus(); } }
       } else { resultsAt += dt; if (resultsAt > 1) { resultsAt = 0; fillResults(); } }
     }
     const lead = mode === 'run' || mode === 'title' || mode === 'results' ? acc : 0;
