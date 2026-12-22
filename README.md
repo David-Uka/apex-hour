@@ -17,7 +17,13 @@ A 3D racing game that runs in the browser. Fourteen cars in five classes, three 
 | Camera | Y button | C |
 | Pause | Start | P or Esc |
 
-On a phone or tablet, on-screen buttons appear during a race.
+The game is for laptops and desktop computers. Phones and tablets get a notice instead, because it needs a keyboard or a controller.
+
+## Offline play
+
+On first load the game offers to download every car and track (about 111 MB) to the device. After that nothing has to load when a car is first picked, and the game runs with no connection; only the world times board needs the internet. The choice can be changed in Settings under "Keep all cars on this device", and turning it off deletes the files.
+
+`pack.json` lists the files in that download. After adding or changing a model or picture, run `node tools/make-pack.js` so players get the new file.
 
 ## Running it yourself
 

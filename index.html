@@ -139,14 +139,20 @@ tr.me td { color: var(--signal); font-weight: 600; }
 #rush { position: fixed; inset: -20%; pointer-events: none; opacity: 0; mix-blend-mode: screen;
   background: repeating-conic-gradient(from 0deg, rgba(255,255,255,0) 0deg 1.1deg, rgba(255,255,255,.5) 1.3deg 1.5deg, rgba(255,255,255,0) 1.7deg 3.1deg);
   -webkit-mask-image: radial-gradient(closest-side, transparent 58%, #000 100%); mask-image: radial-gradient(closest-side, transparent 58%, #000 100%); }
-#touch { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
-#touch[hidden] { display: none; }
-#touch button { position: absolute; pointer-events: auto; width: 84px; height: 84px; border-radius: 50%; border: 2px solid rgba(246,240,228,.55); background: rgba(16,18,22,.42); color: var(--paper);
-  font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; touch-action: none; -webkit-user-select: none; user-select: none; }
-#touch button.on { background: rgba(255,207,51,.55); }
-#tL { left: max(18px, env(safe-area-inset-left)); bottom: 26px; } #tR { left: calc(max(18px, env(safe-area-inset-left)) + 100px); bottom: 26px; }
-#tGas { right: max(18px, env(safe-area-inset-right)); bottom: 26px; } #tBrake { right: calc(max(18px, env(safe-area-inset-right)) + 100px); bottom: 26px; }
-#touch #tHand { right: max(18px, env(safe-area-inset-right)); bottom: 126px; width: 64px; height: 64px; font-size: 12px; } #touch #tPause { right: max(18px, env(safe-area-inset-right)); top: 96px; width: 52px; height: 52px; font-size: 12px; }
+#nomobile { position: fixed; inset: 0; z-index: 60; background: #0b0c0f; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 0 8vw; }
+#nomobile[hidden] { display: none; }
+#nomobile h1 { font-size: clamp(48px, 14vw, 120px); }
+#nomobile p { margin: 0; max-width: 34ch; font-size: 18px; line-height: 1.5; color: var(--paper); }
+#nomobile p.dim { color: var(--dim); font-size: 15px; }
+#packAsk, #packBar { position: fixed; right: max(18px, 2vw); bottom: max(18px, 3vh); z-index: 40; width: min(380px, calc(100vw - 36px)); padding: 16px 18px; background: rgba(13,14,18,.92); border: 1px solid rgba(246,240,228,.18); border-left: 4px solid var(--signal); }
+#packAsk[hidden], #packBar[hidden] { display: none; }
+#packAsk h3 { margin: 0 0 6px; font-family: var(--font-display); font-weight: 800; font-size: 19px; letter-spacing: .06em; text-transform: uppercase; color: var(--paper); }
+#packAsk p, #packBar p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--dim); }
+#packAsk div { display: flex; gap: 10px; margin-top: 12px; }
+#packAsk button { font-family: var(--font-display); font-weight: 700; font-size: 15px; letter-spacing: .1em; text-transform: uppercase; padding: 9px 16px; border: 1px solid rgba(246,240,228,.35); background: none; color: var(--paper); cursor: pointer; }
+#packAsk button.yes { background: var(--signal); border-color: var(--signal); color: #14110f; }
+#packBar { padding: 12px 16px; } #packBar p { color: var(--paper); }
+#packBar .bar { margin-top: 8px; height: 4px; background: rgba(246,240,228,.16); } #packBar .bar i { display: block; height: 100%; width: 0; background: var(--signal); transition: width .2s; }
 #champNote { color: var(--paper); }
 #tag { font-family: var(--font-display); font-weight: 700; font-size: 17px; letter-spacing: .14em; text-transform: uppercase; color: var(--go); min-height: 20px; text-align: right; }
 .opt { display: flex; flex-direction: column; gap: 6px; padding: 7px 12px 8px; border-left: 4px solid transparent; }
@@ -181,7 +187,6 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
 <button id="soundnote" type="button" hidden></button>
 <div id="replayTag" hidden style="position:fixed;z-index:30;left:50%;bottom:6vh;transform:translateX(-50%);font-family:var(--font-display);font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--signal);text-shadow:0 2px 8px #000">Replay · press any key to leave</div>
 <div id="rush"></div>
-<div id="touch" hidden><button id="tL" type="button" aria-label="Steer left">&#9664;</button><button id="tR" type="button" aria-label="Steer right">&#9654;</button><button id="tBrake" type="button">Brake</button><button id="tGas" type="button">Gas</button><button id="tHand" type="button">Drift</button><button id="tPause" type="button" aria-label="Pause">II</button></div>
 <div class="hud" id="hud" hidden>
   <div class="corner tl">
     <div class="row">
@@ -208,6 +213,17 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
   <div id="drift"><div class="label" id="driftLabel">Drift</div><b id="driftPts">0</b></div>
 </div>
 
+<section id="nomobile" hidden>
+  <h1>Apex <span>Hour</span></h1>
+  <p>Apex Hour is built for laptops and desktop computers.</p>
+  <p class="dim">Open this page on a computer and drive with the keyboard or a controller.</p>
+</section>
+<section id="packAsk" hidden>
+  <h3>Download all cars and tracks?</h3>
+  <p id="packAskText"></p>
+  <div><button type="button" class="yes" id="packYes">Download</button><button type="button" id="packNo">Not now</button></div>
+</section>
+<section id="packBar" hidden><p id="packText"></p><div class="bar"><i id="packFill"></i></div></section>
 <section id="boot">
   <h1>Apex <span>Hour</span></h1>
   <p class="tip" id="bootTip"></p>
@@ -362,6 +378,12 @@ summary { cursor: pointer; font-weight: 600; letter-spacing: .12em; text-transfo
   <p class="lede">This browser could not start WebGL, which the game needs to draw. Try Chrome, Edge, Brave or Safari with hardware acceleration turned on.</p>
 </section>
 
+<script>
+// phones and tablets: the game needs a keyboard or a controller, so it does not start there
+if (/iPhone|iPad|iPod|Android|Mobile|Tablet|Silk/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+  window.APEX_NO_GAME = true; document.getElementById('nomobile').hidden = false; document.getElementById('boot').hidden = true;
+}
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="vendor/GLTFLoader.js" onerror="void 0"></script>
 <script src="vendor/meshopt_decoder.js" onerror="void 0"></script>
@@ -905,6 +927,7 @@ const Sim = (() => {
 
 <script>
 (() => {
+  if (window.APEX_NO_GAME) return;
   'use strict';
   const $ = id => document.getElementById(id);
   const { T, R } = Sim;
@@ -1804,7 +1827,7 @@ const Sim = (() => {
   // ------------------------------------------------------------ sound
   let ac = null, bus = null, muted = false, eng = null;
   // things the player sets once and keeps: sound levels, units, controller feel
-  const prefs = { vol: 8, music: 5, voice: 1, tv: 1, units: 0, sens: 1, rumble: 1, cam: 0 };
+  const prefs = { vol: 8, music: 5, voice: 1, tv: 1, units: 0, sens: 1, rumble: 1, cam: 0, pack: 0 };
   try { const o = JSON.parse(localStorage.getItem('apexhour-prefs') || 'null'); if (o) for (const k in prefs) if (Number.isFinite(o[k])) prefs[k] = o[k]; } catch (e) {}
   const savePrefs = () => { try { localStorage.setItem('apexhour-prefs', JSON.stringify(prefs)); } catch (e) {} };
 
@@ -2013,15 +2036,6 @@ const Sim = (() => {
   window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   window.addEventListener('pointerdown', wakeAudio);
-  // on-screen buttons for phones and tablets: each one presses the matching key while it is held
-  let touchUI = false;
-  try { touchUI = window.matchMedia('(pointer: coarse)').matches; } catch (e) {}
-  window.addEventListener('touchstart', () => { if (!touchUI) { touchUI = true; $('touch').hidden = mode !== 'run'; } }, { passive: true });
-  for (const [id, key] of [['tL', 'arrowleft'], ['tR', 'arrowright'], ['tGas', 'arrowup'], ['tBrake', 'arrowdown'], ['tHand', ' ']]) {
-    const b = $(id), set = on => e => { e.preventDefault(); keys[key] = on; b.classList.toggle('on', on); };
-    b.addEventListener('pointerdown', set(true)); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, set(false));
-  }
-  $('tPause').addEventListener('click', () => togglePause());
 
   function readInput() {
     pad = null;
@@ -2083,7 +2097,7 @@ const Sim = (() => {
   }
   const fmt = t => { if (!t) return '-'; const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(3); };
   function showBest() { $('bestnote').textContent = best ? 'Your best lap on ' + T.name + ' is ' + fmt(best) + '.' : ''; }
-  function show(which) { for (const k of ['menu', 'pause', 'results']) ui[k].hidden = k !== which; $('title').hidden = which !== 'title'; ui.hud.hidden = which === 'menu' || which === 'title'; $('touch').hidden = !(touchUI && which === null); }
+  function show(which) { for (const k of ['menu', 'pause', 'results']) ui[k].hidden = k !== which; $('title').hidden = which !== 'title'; ui.hud.hidden = which === 'menu' || which === 'title'; inRace = which === null; packPaint(); }
   // garage setup
   const PAINTS = ['#e8412c', '#ffcf33', '#1fa3ff', '#f4efe6', '#17c47a', '#17181c', '#ff7a1a', '#7b3fe4', '#ff4fa3', '#b9bec6', '#14275a', '#0f4d2e', '#c9a227', '#19c3c9', '#7a1026', '#9be21f'];
   const PAINT_NAMES = ['Kerb red', 'Signal yellow', 'Sky blue', 'Chalk white', 'Paddock green', 'Tarmac black', 'Papaya orange', 'Night purple', 'Hot pink', 'Silver', 'Midnight blue', 'Racing green', 'Gold', 'Turquoise', 'Burgundy', 'Lime'];
@@ -2239,7 +2253,7 @@ const Sim = (() => {
     tapeT -= dt; if (tapeT > 0 || tape.length > 14400) return;
     tapeT += 0.05; const f = []; for (const c of R.cars) f.push(c.x, c.z, c.th, c.y); tape.push(f);
   }
-  function startReplay() { if (tape.length < 40) return; mode = 'replay'; playT = 0; show(null); ui.hud.hidden = true; $('touch').hidden = true; $('replayTag').hidden = false; }
+  function startReplay() { if (tape.length < 40) return; mode = 'replay'; playT = 0; show(null); ui.hud.hidden = true; $('replayTag').hidden = false; }
   function endReplay() { if (mode !== 'replay') return; mode = 'results'; $('replayTag').hidden = true; show('results'); ui.hud.hidden = true; }
   function replayStep(dt) {
     playT += dt; const at = playT / 0.05, i = Math.floor(at), f = at - i;
@@ -2357,9 +2371,73 @@ const Sim = (() => {
     ['Sound volume', 'vol', LEVELS, 2], ['Music', 'music', LEVELS, 2], ['Race engineer voice', 'voice', ['Off', 'On'], 1], ['Commentary', 'tv', ['Off', 'On'], 1],
     ['Speed shown in', 'units', ['km/h', 'mph'], 1], ['Camera', 'cam', ['Chase', 'Far chase', 'Cockpit'], 1],
     ['Steering stick', 'sens', ['Gentle', 'Normal', 'Sharp'], 1], ['Controller vibration', 'rumble', ['Off', 'On'], 1],
+    ['Keep all cars on this device', 'pack', ['Off', 'On'], 1],
   ];
   let setOpen = false, setRow = 0, setHeld = 0;
-  function applyPrefs() { if (bus) bus.gain.value = prefs.vol / 10; cam = prefs.cam; $('unit').textContent = prefs.units ? 'mph' : 'km/h'; if (!prefs.voice && window.speechSynthesis) window.speechSynthesis.cancel(); }
+  // ---- every car and track kept on the device: an optional download, so nothing has to load when it is first picked
+  const PACK = 'apexhour-pack', pack = { ok: false, list: null, total: 0, have: 0, busy: false, again: false, note: '', noteT: 0, ask: false };
+  let inRace = false;
+  try { pack.ok = 'serviceWorker' in navigator && 'caches' in window && /^https?:$/.test(location.protocol); } catch (e) {}
+  if (pack.ok) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const mb = b => Math.round(b / 1048576);
+  function packPaint() {
+    $('packAsk').hidden = !pack.ask || inRace;
+    const on = pack.busy && prefs.pack && pack.total > 0, show = (on || performance.now() < pack.noteT) && !inRace && !pack.ask;
+    $('packBar').hidden = !show; if (!show) return;
+    $('packText').textContent = on ? 'Downloading cars and tracks · ' + mb(pack.have) + ' of ' + mb(pack.total) + ' MB' : pack.note;
+    $('packFill').style.width = (on ? Math.min(100, pack.have / pack.total * 100) : 100) + '%';
+  }
+  function packSay(text) { pack.note = text; pack.noteT = performance.now() + 6000; packPaint(); setTimeout(packPaint, 6200); }
+  async function packSync() {
+    if (!pack.ok) return;
+    if (pack.busy) { pack.again = true; return; }
+    pack.busy = true; pack.again = false;
+    try {
+      if (!prefs.pack) { await caches.delete(PACK); try { localStorage.removeItem('apexhour-packv'); } catch (e) {} pack.have = 0; return; }
+      if (!pack.list) { pack.list = await (await fetch('pack.json', { cache: 'no-cache' })).json(); pack.total = pack.list.reduce((a, f) => a + f[1], 0); }
+      const cache = await caches.open(PACK), url = f => new URL(f[0], location.href).href, byUrl = new Map(pack.list.map(f => [url(f), f]));
+      let seen = {}; try { seen = JSON.parse(localStorage.getItem('apexhour-packv') || '{}') || {}; } catch (e) {}
+      for (const req of await cache.keys()) { const f = byUrl.get(req.url); if (!f || seen[f[0]] !== f[2]) await cache.delete(req); }     // changed since it was saved, or no longer part of the game
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
+      const mine = 'models/' + ((MODELS[R.player.style] || {}).file || ''), todo = [];
+      pack.have = 0;
+      for (const f of pack.list) { if (await cache.match(url(f))) pack.have += f[1]; else if (f[0] === mine) todo.unshift(f); else todo.push(f); }
+      packPaint();
+      let failed = 0;
+      const worker = async () => {
+        for (let f; prefs.pack && (f = todo.shift());) {
+          let got = 0;
+          try {
+            const res = await fetch(url(f)); if (!res.ok || !res.body) throw 0;
+            const rd = res.body.getReader(), parts = [];
+            for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; pack.have += value.length; packPaint(); }
+            await cache.put(url(f), new Response(new Blob(parts), { headers: { 'Content-Type': res.headers.get('Content-Type') || 'application/octet-stream', 'Content-Length': String(got) } }));
+            seen[f[0]] = f[2]; try { localStorage.setItem('apexhour-packv', JSON.stringify(seen)); } catch (e) {}
+          } catch (e) { failed++; pack.have -= got; }
+        }
+      };
+      const had = todo.length;
+      await Promise.all([worker(), worker(), worker()]);
+      pack.busy = false;
+      if (prefs.pack && had) packSay(failed ? 'The download stopped part-way. It carries on the next time you open the game.' : 'All cars and tracks are on this device. The game now works offline.');
+    } catch (e) { pack.busy = false; if (prefs.pack) packSay('The download could not start. It will try again the next time you open the game.'); }
+    finally { pack.busy = false; packPaint(); if (pack.again) packSync(); }
+  }
+  function packOffer() {                                            // asked once, after the loading screen
+    if (!pack.ok || prefs.pack) { if (prefs.pack) packSync(); return; }
+    let asked = false; try { asked = !!localStorage.getItem('apexhour-packask'); } catch (e) {}
+    if (asked) return;
+    fetch('pack.json', { cache: 'no-cache' }).then(r => r.json()).then(l => {
+      pack.list = l; pack.total = l.reduce((a, f) => a + f[1], 0);
+      $('packAskText').textContent = 'About ' + mb(pack.total) + ' MB, saved on this device. Every car then appears instantly and the game works offline. You can keep playing while it downloads. Without it, each car loads the first time you pick it, so it can take a moment to appear.';
+      pack.ask = true; packPaint();
+    }).catch(() => {});
+  }
+  const packAnswer = yes => { pack.ask = false; try { localStorage.setItem('apexhour-packask', '1'); } catch (e) {} if (yes) { prefs.pack = 1; savePrefs(); packSync(); } packPaint(); };
+  $('packYes').addEventListener('click', e => { e.stopPropagation(); packAnswer(true); });
+  $('packNo').addEventListener('click', e => { e.stopPropagation(); packAnswer(false); });
+  let packWas = prefs.pack;
+  function applyPrefs() { if (prefs.pack !== packWas) { packWas = prefs.pack; pack.ask = false; packSync(); } if (bus) bus.gain.value = prefs.vol / 10; cam = prefs.cam; $('unit').textContent = prefs.units ? 'mph' : 'km/h'; if (!prefs.voice && window.speechSynthesis) window.speechSynthesis.cancel(); }
   function paintSettings() {
     const box = $('setRows'); box.textContent = '';
     SET.forEach(([label, key, items, k], r) => {
@@ -2526,7 +2604,7 @@ const Sim = (() => {
       [...lights.children].forEach((l, i) => l.classList.toggle('on', i < n));
       lamps.forEach((l, i) => l.material.color.setHex(i < n ? 0xff2a1a : 0x33363c));
       if (n !== lastCount) { lastCount = n; if (n > 0) beep(440, 0.18); }
-      call.textContent = ''; return;
+      call.className = 'small'; call.textContent = quali && quali.stage === 'run' ? 'Qualifying · one lap alone on track sets your grid place' : ''; return;
     }
     if (holdT > 0) { lights.hidden = true; call.className = 'small'; call.textContent = 'Race resumes in ' + Math.ceil(holdT); return; }
     if (R.phase === 'race' && R.t < 1.4) {
@@ -2535,6 +2613,7 @@ const Sim = (() => {
       call.className = ''; call.textContent = 'GO'; return;
     }
     lights.hidden = true; call.className = 'small';
+    if (quali && quali.stage === 'run' && R.phase === 'race' && R.t < 9) { call.textContent = 'Qualifying · the rivals join you for the race'; return; }
     if (p.lapsDone === R.laps - 1 && !finalCalled) { finalCalled = true; p.finalT = R.t; }
     if (R.phase === 'done') call.textContent = 'Chequered flag';
     else if (p.wrongWay) call.textContent = 'Wrong way';
@@ -2792,7 +2871,7 @@ const Sim = (() => {
       $('bootBar').style.width = Math.max(4, Math.round((pf * 0.3 + mf * 0.7) * 100)) + '%';
       $('bootMsg').textContent = !photos.done ? 'Laying the tarmac' : !modelDone ? 'Rolling the ' + R.player.spec.name + ' out of the garage' : 'Ready';
       if ((photos.done && modelDone) || skip || performance.now() - t0 > 15000) {
-        $('boot').classList.add('gone'); setTimeout(() => { $('boot').hidden = true; }, 700);
+        $('boot').classList.add('gone'); setTimeout(() => { $('boot').hidden = true; packOffer(); }, 700);
         if (mode === 'title') { $('title').hidden = true; requestAnimationFrame(() => { $('title').hidden = false; }); }      // replay the title's entrance
         return;
       }
