@@ -1708,6 +1708,19 @@ const Sim = (() => {
     if (modelState[id]) return;
     modelState[id] = 'queued'; if (first) modelQueue.unshift(id); else modelQueue.push(id); pumpModels();
   }
+  // a real model is still on its way for this car, so its stand-in body should not be shown
+  const pending = id => !!MODELS[id] && (modelState[id] === 'queued' || modelState[id] === 'loading');
+  // in the garage the cars either side of the chosen one are made ready in advance, so stepping through them is instant
+  function preloadAround() {
+    try {
+      if (mode !== 'menu') return;
+      const me = Sim.SPECS[setup.car].id; if (pending(me)) return;                      // the chosen car always goes first
+      const local = !!prefs.pack && !pack.busy && pack.total > 0 && pack.have >= pack.total, l = inCat(), i = l.indexOf(setup.car), ids = [];
+      for (const d of local ? [1, -1, 2, -2] : [1, -1]) ids.push(l[(i + d + l.length * 2) % l.length]);
+      if (local) for (let c = 1; c < CATS.length; c++) ids.push(Sim.SPECS.findIndex(sp => sp.cat === CATS[c]));   // and the first car of every class, for switching class
+      for (const k of ids) { const sp = Sim.SPECS[k]; if (sp && (local || !sp.heavy)) wantModel(sp.id); }
+    } catch (e) {}                                                  // called once before the garage exists
+  }
   function pumpModels() { while (modelBusy < 2 && modelQueue.length) { modelBusy++; loadModel(modelQueue.shift()); } }
   const modelDone = () => { modelBusy = Math.max(0, modelBusy - 1); pumpModels(); };
   async function loadModel(id) {
@@ -1715,16 +1728,17 @@ const Sim = (() => {
     const note = $('modelnote'), sp = Sim.SPECS.find(q => q.id === id);
     if (!modelCfg) { modelCfg = {}; try { const r = await fetch(MODEL_BASE + 'config.json'); if (r.ok) modelCfg = await r.json(); } catch (e) {} }
     const c = Object.assign({}, MODELS[id], modelCfg[id]);
-    if (MODELS[id]) { note.hidden = false; note.textContent = 'Loading the ' + sp.name + ' model…'; }
+    const shown = () => !!MODELS[id] && id === R.player.style;      // only the chosen car reports its progress
+    if (shown()) { note.hidden = false; note.textContent = 'Loading the ' + sp.name + ' model…'; }
     const loader = new THREE.GLTFLoader(); if (window.MeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder);     // the models are stored compressed
     loader.load(MODEL_BASE + (c.file || id + '.glb'), g => {
       try { custom[id] = prepModel(g.scene, c, id); modelState[id] = 'ready'; } catch (e) { modelState[id] = 'failed'; console.warn('Car model "' + id + '" could not be used:', e); }
-      note.hidden = true; modelDone();
+      if (shown() || !pending(R.player.style)) note.hidden = true; modelDone(); preloadAround();
       if (custom[id]) R.cars.forEach((c, i) => { if (c.style === id && models[i]) { scene.remove(models[i].g); models[i] = buildCar(c.color, c.style); } });
     }, e => {
       if (e && e.total) modelProg[id] = e.loaded / e.total;
-      if (MODELS[id] && e && e.loaded) { note.hidden = false; note.textContent = 'Loading the ' + sp.name + ' model: ' + (e.total ? Math.round(e.loaded / e.total * 100) + '% of ' + Math.round(e.total / 1048576) + ' MB' : Math.round(e.loaded / 1048576) + ' MB so far'); }
-    }, () => { modelDone(); modelState[id] = 'failed'; note.hidden = !MODELS[id]; if (MODELS[id]) note.textContent = 'The ' + sp.name + ' model did not load, so it is using a stand-in body.'; });
+      if (shown() && e && e.loaded) { note.hidden = false; note.textContent = 'Loading the ' + sp.name + ' model: ' + (e.total ? Math.round(e.loaded / e.total * 100) + '% of ' + Math.round(e.total / 1048576) + ' MB' : Math.round(e.loaded / 1048576) + ' MB so far'); }
+    }, () => { modelDone(); modelState[id] = 'failed'; if (shown()) { note.hidden = false; } if (shown()) note.textContent = 'The ' + sp.name + ' model did not load, so it is using a stand-in body.'; });
   }
   function buildCar(color, styleId) {
     if (custom[styleId]) return buildCustom(color, styleId);
@@ -1790,6 +1804,7 @@ const Sim = (() => {
     // in the garage only your own car is fetched; the rivals' cars are fetched when a race starts
     let garage = false; try { garage = mode === 'menu' && page === 'car'; } catch (e) {}          // not set yet on the very first call
     wantModel(R.player.style, true); if (!garage) for (const c of R.cars) wantModel(c.style);
+    preloadAround();
   }
   rebuildCars();
 
@@ -2164,7 +2179,7 @@ const Sim = (() => {
   $('toCar').addEventListener('click', () => setPage('car'));
   $('carPrev').addEventListener('click', () => { row = 1; nudge(-1); });
   $('carNext').addEventListener('click', () => { row = 1; nudge(1); });
-  let wxPlan = null, quali = null;
+  let wxPlan = null, quali = null, gridWait = 0;
   // ---- checkpoint: the race is saved at the start of every lap, so a refresh or a closed tab does not throw it away
   const SAVE = 'apexhour-race';
   let saved = null, pre = null, ckLap = -9, holdT = 0;
@@ -2286,7 +2301,7 @@ const Sim = (() => {
     if (champ && champ.driver) { const d = champ.driver; o.car = crCar(d); o.grid = 'class'; o.color = PAINTS[d.paint]; o.skill = TIERS[d.tier][2]; o.laps = 3; o.me = d.name; }
     raceMode = champ ? 0 : quali && quali.stage === 'run' ? 1 : setup.mode; tape = []; tapeT = 0;
     wxPlan = setup.wx === 3 && !(quali && quali.stage === 'run') ? { at: 18 + Math.random() * 22 * o.laps / 3, on: false } : null;                // a championship visits every track in turn
-    wakeAudio(); Sim.reset(o); syncTrack(); rebuildCars(); Sim.start(); $('lapTotal').textContent = R.laps; ghostReset();
+    wakeAudio(); Sim.reset(o); syncTrack(); rebuildCars(); gridWait = 10; if (!R.cars.some(c => pending(c.style))) Sim.start(); $('lapTotal').textContent = R.laps; ghostReset();
     mode = 'run'; resultsAt = 0; lastCount = -9; finalCalled = false; camTh = null; lbDone = false; radio = null; for (const c of R.cars) wantModel(c.style, c === R.player);
     $('call').textContent = ''; $('last').textContent = '-'; $('last').className = '';
     show(null); writeSave(false);
@@ -2419,6 +2434,7 @@ const Sim = (() => {
       const had = todo.length;
       await Promise.all([worker(), worker(), worker()]);
       pack.busy = false;
+      preloadAround();
       if (prefs.pack && had) packSay(failed ? 'The download stopped part-way. It carries on the next time you open the game.' : 'All cars and tracks are on this device. The game now works offline.');
     } catch (e) { pack.busy = false; if (prefs.pack) packSay('The download could not start. It will try again the next time you open the game.'); }
     finally { pack.busy = false; packPaint(); if (pack.again) packSync(); }
@@ -2598,6 +2614,7 @@ const Sim = (() => {
   }
   function calls() {
     const call = $('call'), lights = $('lights'), p = R.player;
+    if (R.phase === 'grid') { lights.hidden = true; call.className = 'small'; call.textContent = 'Bringing the cars to the grid'; return; }
     if (R.phase === 'countdown') {
       const n = Math.min(3, Math.floor(R.t + 3.6));
       lights.hidden = false; lights.className = '';
@@ -2811,6 +2828,7 @@ const Sim = (() => {
     if (mode === 'run') tapeStep(dt);
     if (mode === 'title') { acc += dt; while (acc >= STEP) { Sim.update(STEP, { steer: 0, throttle: 0, brake: 0 }); acc -= STEP; } }
     if (mode === 'run' || mode === 'results') {
+      if (mode === 'run' && R.phase === 'grid') { gridWait -= dt; if (gridWait <= 0 || !R.cars.some(c => pending(c.style))) Sim.start(); }      // lights only once every car is on the grid
       if (holdT > 0 && mode === 'run') holdT -= dt; else acc += dt;                // a resumed race is held still for three seconds first
       while (acc >= STEP) { Sim.update(STEP, inp); acc -= STEP; }
       const p = R.player;
@@ -2828,9 +2846,9 @@ const Sim = (() => {
     for (const q of R.cars) { q.rx = q.x + q.vx * lead; q.rz = q.z + q.vz * lead; q.rth = q.th + q.om * lead; q.ry = q.y + q.grade * q.vl * lead; }
     ghostStep(dt);
     syncCars(mode === 'pause' ? 0 : dt);
-    for (let i = 0; i < models.length; i++) if (models[i]) models[i].g.visible = !(mode === 'menu' && page === 'car') || R.cars[i] === R.player;
+    for (let i = 0; i < models.length; i++) if (models[i]) models[i].g.visible = (!(mode === 'menu' && page === 'car') || R.cars[i] === R.player) && !((mode === 'menu' || R.phase === 'grid') && pending(R.cars[i].style));
     updateCamera(dt, now / 1000);
-    feedback(dt); musicTick(); if (mode === 'run') { try { engineer(dt); commentator(dt); } catch (e) {} }
+    feedback(dt); musicTick(); if (mode === 'run' && R.phase !== 'grid') { try { engineer(dt); commentator(dt); } catch (e) {} }
     if (wxPlan && mode === 'run' && R.phase === 'race') {            // rain arriving part-way through
       if (!wxPlan.on && R.t > wxPlan.at - 12 && !wxPlan.warned) { wxPlan.warned = true; say('Rain is on the radar. It will be here in a few seconds.', true); }
       if (!wxPlan.on && R.t > wxPlan.at) { wxPlan.on = true; weather = 2; applyGfx(); applyWeather(); say('It is raining. The track is getting slippery, so brake earlier.', true); }
